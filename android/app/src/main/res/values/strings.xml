@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ancient Survival RPG</string>
+    <string name="title_activity_main">Ancient Survival RPG</string>
+    <string name="package_name">com.ancient.survivalrpg</string>
+    <string name="custom_url_scheme">com.ancient.survivalrpg</string>
+</resources>
