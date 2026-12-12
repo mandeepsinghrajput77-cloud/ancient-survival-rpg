@@ -92,7 +92,7 @@
   <div id="actionPad">
     <div class="row">
       <button class="btn-purple" id="btnMenu">🎒 Menu</button>
-      <button class="btn-teal" id="btnHunters">🏹 Call Hunters</button>
+      <button class="btn-teal" id="btnHunters">📣 Call Allies</button>
       <button class="btn-amber" id="btnGather">⛏️ Gather</button>
     </div>
     <div class="row">
@@ -106,6 +106,7 @@
 (() => {
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d", { alpha: false });
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "low";
 
   /* ── Audio ─────────────────────────────────────────── */
   let audioCtx = null, soundOn = true, gameStarted = false;
@@ -135,14 +136,6 @@
     Coast: "CoastBG.jpg", Mountain: "MountainBG.jpg", Plain: "PlainBG.jpg",
     River: "RiverBG.jpg", IceAge: "IceAge.jpg", Volcano: "Volcano.jpg"
   };
-  const bgFilter = {
-    Coast: "none",
-    Mountain: "brightness(1.04) saturate(1.05)",
-    Plain: "none",
-    River: "hue-rotate(185deg) brightness(1.06) saturate(1.15)",
-    IceAge: "hue-rotate(200deg) brightness(1.12) saturate(0.5)",
-    Volcano: "hue-rotate(20deg) brightness(1.1) saturate(1.2)"
-  };
   const spriteFiles = {
     run: "Runing.png", jump: "Jumping.png", throw: "Haunting.png", fight: "Fight.png",
     spear: "Spared.png", eat: "Eating.png", sleep: "Sleeping.png", dance: "Dancing.png",
@@ -153,25 +146,60 @@
     neanAtk: "Neanattack.png", vanarAtk: "Vanarattack.png", vanarClimb: "Vanarclimbing.png",
     vanarEat: "Vanareating.png", vanarMed: "Vanarmeditation.png"
   };
+  function makeTransparent(img){
+    // file:// pages (opened from /sdcard) block pixel reads, so keep the original image there
+    try {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const t = c.getContext("2d"); t.drawImage(img, 0, 0);
+      const data = t.getImageData(0, 0, c.width, c.height), d = data.data;
+      if(d[3] === 0) return img; // already transparent
+      const r = d[0], g = d[1], b = d[2];
+      for(let i = 0; i < d.length; i += 4){
+        if(Math.abs(d[i]-r) < 22 && Math.abs(d[i+1]-g) < 22 && Math.abs(d[i+2]-b) < 22) d[i+3] = 0;
+      }
+      t.putImageData(data, 0, 0); return c;
+    } catch(e){ return img; }
+  }
+  // Sprite stand-ins only. Backgrounds never borrow another image.
+  const spriteFallback = {
+    cook:"Eating.png", kids:"Dancing.png", goblin:"Fight.png", jamAtk:"Fight.png", jamMed:"Thinking.png", jamSearch:"Thinking.png",
+    neanAtk:"Fight.png", vanarAtk:"Fight.png", vanarClimb:"Jumping.png", vanarEat:"Eating.png", vanarMed:"Thinking.png"
+  };
+  const usingFallback = {}, missingArt = [];
+  function variants(name){
+    const dot = name.lastIndexOf("."), base = name.slice(0, dot), ext = name.slice(dot);
+    const other = [".jpg", ".png", ".jpeg"].filter(e => e !== ext).map(e => base + e);
+    return [...new Set([name, base + ext.toUpperCase(), name.toLowerCase(), base.toLowerCase() + ext.toUpperCase(), ...other])];
+  }
+  function loadAsset(key, names, fallback, done){
+    const list = variants(names); if(fallback) list.push(fallback);
+    let i = 0;
+    const next = () => {
+      if(i >= list.length){ missingArt.push(names); done(null); return; }
+      const src = list[i++], img = new Image();
+      img.onload = () => {
+        if(src === fallback){ usingFallback[key] = true; missingArt.push(names); }
+        done(img);
+      };
+      img.onerror = next;
+      img.src = src;
+    };
+    next();
+  }
   let loadedCount = 0;
   const totalAssets = Object.keys(bgFiles).length + Object.keys(spriteFiles).length;
-
-  function makeTransparent(img){
-    if(!img || img.naturalWidth === 0 || img.naturalHeight === 0) return img;
-    const c = document.createElement("canvas");
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
-    const tCtx = c.getContext("2d"); tCtx.drawImage(img,0,0);
-    const imgData = tCtx.getImageData(0,0,c.width,c.height); const d = imgData.data;
-    const bgR = d[0], bgG = d[1], bgB = d[2];
-    for(let i = 0; i < d.length; i += 4){
-      if(Math.abs(d[i]-bgR)<22 && Math.abs(d[i+1]-bgG)<22 && Math.abs(d[i+2]-bgB)<22) d[i+3] = 0;
+  function checkStart(){
+    loadedCount++;
+    if(loadedCount < totalAssets) return;
+    bakeArt();
+    const el = document.getElementById("startStats");
+    el.innerText = `⭐ Lv.${level} | 👥 Tribe: ${tribePop} | 🏠 ${huts[hutLvl].name} | World: 24,000px`;
+    if(missingArt.length){
+      el.innerText += `\nMissing art (${missingArt.length}): ${missingArt.join(", ")}`;
+      el.style.maxWidth = "90vw"; el.style.fontSize = "11px";
     }
-    tCtx.putImageData(imgData,0,0); return c;
   }
-  function checkStart(){ loadedCount++; if(loadedCount >= totalAssets){ document.getElementById("startStats").innerText = `⭐ Lv.${level} | 👥 Tribe: ${tribePop} | 🏠 ${huts[hutLvl].name} | World: 24,000px`; gameLoop(); } }
-  for(let k in bgFiles){ const img = new Image(); img.src = bgFiles[k]; img.onload = () => { bgImages[k] = img; checkStart(); }; img.onerror = checkStart; }
-  for(let k in spriteFiles){ const img = new Image(); img.src = spriteFiles[k]; img.onload = () => { images[k] = makeTransparent(img); checkStart(); }; img.onerror = checkStart; }
-
   /* ── Constants & World ─────────────────────────────────────────────── */
   const WORLD_W = 24000, ZONE_W = 4000, WALK_MIN_Y = 268, WALK_MAX_Y = 352;
   const SWIM_MIN_Y = 200, SWIM_MAX_Y = 345;
@@ -184,14 +212,17 @@
     if(x < 20000) return "Ice Age ❄️";
     return "Volcano 🌋";
   }
-  let inCave = false, raidActive = false, raiders = [];
+  let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
 
-  const saved = JSON.parse(localStorage.getItem("ancientRPG_v22") || "{}");
-  let level = saved.level || 1, weaponLvl = saved.weaponLvl || 1, hutLvl = saved.hutLvl || 0;
-  let hasWolf = saved.hasWolf || false;
-  let tribePop = saved.tribePop !== undefined ? saved.tribePop : 5;
-  let tribeSick = saved.tribeSick || 0;
-  let res = saved.res || { wood: 4, stone: 3, meat: 5, bone: 0, herb: 2, flint: 3, obs: 0 };
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("ancientRPG_v22") || "{}") || {}; } catch(e){ saved = {}; }
+  const int = (v, def, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : def;
+  let level = int(saved.level, 1, 1, 9999), weaponLvl = int(saved.weaponLvl, 1, 1, 4), hutLvl = int(saved.hutLvl, 0, 0, 3);
+  let hasWolf = !!saved.hasWolf;
+  let tribePop = int(saved.tribePop, 5, 0, 9999);
+  let tribeSick = int(saved.tribeSick, 0, 0, 9999);
+  const res = { wood: 4, stone: 3, meat: 5, bone: 0, herb: 2, flint: 3, obs: 0 };
+  for(const k in res) res[k] = int(saved.res && saved.res[k], res[k], 0, 999999);
   let fireBurnSec = 45, fireOutSec = 0, secTick = 0, sicknessTick = 0, huntersActiveTimer = 0;
   let maxHp = 100 + hutLvl * 35, hp = maxHp, gameOver = false;
 
@@ -218,7 +249,7 @@
   let missionIdx = (level - 1) % missions.length, missionProgress = 0;
 
   function saveProgress(){
-    localStorage.setItem("ancientRPG_v22", JSON.stringify({ level, weaponLvl, hutLvl, hasWolf, tribePop, tribeSick, res }));
+    try { localStorage.setItem("ancientRPG_v22", JSON.stringify({ level, weaponLvl, hutLvl, hasWolf, tribePop, tribeSick, res })); } catch(e){}
   }
   function updateHud(){
     maxHp = 100 + hutLvl * 35;
@@ -251,7 +282,7 @@
     const hutBtn = document.getElementById("btnHut");
     hutBtn.innerText = hutLvl >= 3 ? "🏰 Max Fort" : `🏠 Up (${huts[hutLvl].wCost}🪵 ${huts[hutLvl].sCost}🪨)`;
     document.getElementById("btnWolf").innerText = hasWolf ? "🐺 Wolf Active" : "🐺 Wolf (8🥩)";
-    document.getElementById("btnHunters").innerText = huntersActiveTimer > 0 ? `🏹 Squad (${Math.ceil(huntersActiveTimer/60)}s)` : "🏹 Call Hunters";
+    document.getElementById("btnHunters").innerText = huntersActiveTimer > 0 ? `🏹 Squad (${Math.ceil(huntersActiveTimer/60)}s)` : "📣 Call Allies";
   }
 
   function getRealTimePhase(){ const hr = new Date().getHours(); return (hr >= 6 && hr < 17) ? 0 : ((hr >= 17 && hr < 19) ? 1 : 2); }
@@ -260,12 +291,12 @@
   document.getElementById("timeName").innerText = timeLabels[timePhase];
 
   let isRaining = false, lightningAlpha = 0;
-  const raindrops = Array.from({ length: 100 }, () => ({ x: Math.random() * 800, y: Math.random() * 360, len: 10 + Math.random() * 12, speed: 8 + Math.random() * 6 }));
+  const raindrops = Array.from({ length: 40 }, () => ({ x: Math.random() * 800, y: Math.random() * 360, len: 10 + Math.random() * 12, speed: 8 + Math.random() * 6 }));
   const stars = Array.from({ length: 45 }, () => ({ x: Math.random() * 800, y: Math.random() * 130, r: Math.random() * 1.8 + 0.5 }));
 
   /* ── Entities ──────────────────────────────────────────────────────── */
   // Camp at Plain / Jungle (world x ≈ 9560-9600)
-  const player = { x: 9600, y: 310, zJump: 0, vz: 0, speed: 4.3, facingRight: true, aimAngle: 0, state: "run", toggleState: null, frame: 0, timer: 0, actionTimer: 0, regenTimer: 0 };
+  const player = { x: 9600, y: 310, zJump: 0, vz: 0, speed: 6.8, facingRight: true, aimAngle: 0, state: "run", toggleState: null, frame: 0, timer: 0, actionTimer: 0, regenTimer: 0 };
   const wolf = { x: 9540, y: 318, vx: 0, frame: 0, timer: 0, atkTimer: 0 };
   const tribeMembers = [
     { role: "guard", x: 9470, y: 278, frame: 0, timer: 0, atkTimer: 0, isAttacking: false, facingRight: true },
@@ -276,12 +307,88 @@
     { role: "hunter", x: 9620, y: 330, frame: 0, timer: 0, atkTimer: 0, isAttacking: false, facingRight: true }
   ];
   const campAllies = [
-    { name: "Cook", key: "cook", x: 9430, y: 292, flip: false },
-    { name: "Kids", key: "kids", x: 9650, y: 324, flip: true },
-    { name: "Vanar", key: "vanarMed", x: 9380, y: 304, flip: false },
-    { name: "Jamawant", key: "jamMed", x: 9700, y: 298, flip: true }
+    { name: "Cook", key: "cook", frame: 0, timer: 0, x: 9430, y: 292, flip: false, lift: 0 },
+    { name: "Kids", key: "kids", frame: 2, timer: 0, x: 9690, y: 324, flip: true, lift: 0 },
+    { name: "Wild Vanar", key: "vanarClimb", wild: true, frame: 0, timer: 0, x: 6200, y: 292, flip: false, lift: 0 },
+    { name: "Wild Vanar", key: "vanarEat", wild: true, frame: 3, timer: 0, x: 10800, y: 296, flip: true, lift: 0 }
   ];
 
+  // Companions
+  const comps = [
+    { name: "Vanar", gap: 75, dmg: 1, cool: 28, x: 9380, y: 304 },
+    { name: "Jamawant", gap: 140, dmg: 2, cool: 48, x: 9720, y: 298 }
+  ];
+  comps.forEach(c => Object.assign(c, { key: c.name === "Vanar" ? "vanarMed" : "jamMed", frame: 0, timer: 0, atkTimer: 0, lift: 0, flip: false }));
+  function rallyComps(){
+    comps.forEach((c, i) => {
+      if(Math.abs(c.x - player.x) > 260){ c.x = Math.max(60, Math.min(WORLD_W - 60, player.x + (i ? 250 : -250))); c.y = player.y; }
+    });
+  }
+  function nearestFoe(){
+    let best = null, bd = 380;
+    for(const r of raiders){ const d = Math.hypot(r.x - player.x, r.y - player.y); if(r.hp > 0 && d < bd){ bd = d; best = r; } }
+    for(const a of animals){ if(a.type === "Deer" || a.hp <= 0) continue; const d = Math.hypot(a.x - player.x, a.y - player.y); if(d < bd){ bd = d; best = a; } }
+    return best;
+  }
+  function updateComps(){
+    if(inCave) return;
+    const foe = nearestFoe();
+    for(let i = 0; i < comps.length; i++){
+      const c = comps[i], isVanar = i === 0;
+      if(c.atkTimer > 0) c.atkTimer--;
+      if(Math.abs(c.x - player.x) > 900) rallyComps();
+      const side = player.facingRight ? -1 : 1;
+      const tx = foe ? foe.x + (i ? 34 : -34) : player.x + side * c.gap;
+      const ty = foe ? foe.y : player.y + (i ? -10 : 10);
+      const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy);
+      const reach = foe ? (foe.isBoss ? 70 : 30) : 14;
+      let pose;
+      if(d > reach){
+        const sp = Math.min(d, 7.6);
+        c.x += dx / d * sp; c.y += dy / d * sp;
+        if(Math.abs(dx) > 3) c.flip = dx < 0;
+        pose = isVanar ? "vanarClimb" : "jamSearch";
+      } else if(foe){
+        c.flip = foe.x < c.x;
+        pose = isVanar ? "vanarAtk" : "jamAtk";
+        if(c.atkTimer === 0){
+          foe.hp -= c.dmg; c.atkTimer = c.cool; playSFX("hit");
+          if(foe.type){ foe.hurtTimer = 10; foe.angryAtPlayer = true; foe.aiState = "chase"; }
+        }
+      } else { pose = isVanar ? "vanarMed" : "jamMed"; c.flip = !player.facingRight; }
+      c.lift = isVanar && !foe ? player.zJump * 0.8 : 0;
+      if(c.lift > 0) pose = "vanarClimb";
+      const water = isWaterWorldX(c.x);
+      c.y = Math.max(water ? SWIM_MIN_Y : WALK_MIN_Y, Math.min(water ? SWIM_MAX_Y : WALK_MAX_Y, c.y));
+      if(pose !== c.key){ c.key = pose; c.frame = 0; c.timer = 0; }
+      if(++c.timer >= 6){ c.frame = (c.frame + 1) % 8; c.timer = 0; }
+    }
+  }
+
+  // Enemies that live at fixed posts and come back a minute after being defeated
+  const posts = [4800, 7600, 9100, 10100, 16500].map(x => ({ x, goblin: x < 8000, wait: 0, foe: null }));
+  function makeRaider(x, goblin, post){
+    const hp = goblin ? 6 : 5;
+    return { x, y: 308, hp, maxHp: hp, frame: 0, timer: 0, atkTimer: 0, isAttacking: false, isGoblin: goblin, post, dir: 1 };
+  }
+  function fillPosts(){
+    for(const p of posts){
+      if(p.foe && p.foe.hp > 0) continue;
+      if(p.foe){ p.foe = null; p.wait = 3600; }
+      if(p.wait > 0) p.wait--;
+      else if(p.wait === 0 && Math.abs(player.x - p.x) > 420){ p.foe = makeRaider(p.x, p.goblin, p); raiders.push(p.foe); }
+    }
+  }
+  function resetWorld(){
+    raiders = []; raidActive = false;
+    for(const p of posts){ p.wait = 0; p.foe = makeRaider(p.x, p.goblin, p); raiders.push(p.foe); }
+    comps.forEach((c, i) => { c.x = i ? 9720 : 9380; c.y = 304; });
+  }
+
+  const zoneEl = document.getElementById("zoneName"), caveBtn = document.getElementById("btnCave");
+  let shownZone = "", shownCave = "";
+  function setZone(t){ if(t !== shownZone){ shownZone = t; zoneEl.textContent = t; } }
+  function setCaveBtn(v){ if(v !== shownCave){ shownCave = v; caveBtn.style.display = v; } }
   const joy = { dx: 0, dy: 0, active: false };
   const joyZone = document.getElementById("joyZone"), joyStick = document.getElementById("joyStick");
 
@@ -315,9 +422,7 @@
   function startRaid(){
     if(raidActive) return;
     raidActive = true;
-    const cx = player.x;
-    raiders.push({ x: cx - 320, y: 304, hp: 6, maxHp: 6, frame: 0, timer: 0, atkTimer: 0, isAttacking: false, isGoblin: true });
-    raiders.push({ x: cx + 340, y: 314, hp: 5, maxHp: 5, frame: 0, timer: 0, atkTimer: 0, isAttacking: false, isGoblin: false });
+    raiders.push(makeRaider(9560 - 420, true, null), makeRaider(9560 + 420, false, null));
     playSFX("roar");
   }
 
@@ -327,6 +432,8 @@
     const nearCamp = Math.abs(player.x - 9560) < 260;
     if(!inCave && !nearCamp){ return; }
     inCave = !inCave;
+    if(inCave){ caveReturnX = player.x; player.x = 400; player.y = 310; spears = []; }
+    else player.x = caveReturnX;
     document.getElementById("btnCave").innerText = inCave ? "🌲 Exit Cave" : "🚪 Enter Cave";
     playSFX("jump");
   });
@@ -354,7 +461,7 @@
     if(gameOver || tribeSick <= 0) return;
     if(res.herb >= 2 && res.meat >= 1){ res.herb -= 2; res.meat -= 1; tribeSick = Math.max(0, tribeSick - 1); playSFX("levelup"); saveProgress(); updateHud(); }
   });
-  bindBtn("btnHunters", () => { if(!gameOver && tribePop > 1){ huntersActiveTimer = 2700; playSFX("roar"); updateHud(); } });
+  bindBtn("btnHunters", () => { if(gameOver || inCave) return; rallyComps(); if(tribePop > 1) huntersActiveTimer = 2700; playSFX("roar"); updateHud(); });
   bindBtn("btnJump", () => { if(!gameOver && player.zJump === 0){ clearToggle(); playSFX("jump"); player.vz = -12; player.state = "jump"; player.frame = 0; } });
   bindBtn("btnFight", () => {
     if(gameOver) return; clearToggle(); playSFX("hit"); player.state = "fight"; player.frame = 0; player.actionTimer = 22;
@@ -403,7 +510,7 @@
   bindBtn("btnTime", () => { manualTimeOverride = true; timePhase = (timePhase + 1) % 3; document.getElementById("timeName").innerText = timeLabels[timePhase]; });
   bindBtn("btnSound", () => { soundOn = !soundOn; document.getElementById("btnSound").innerText = soundOn ? "🔊" : "🔇"; });
   bindBtn("btnFull", () => {
-    if(!document.fullscreenElement){ document.documentElement.requestFullscreen().catch(() => {}); if(screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); }
+    if(!document.fullscreenElement && document.documentElement.requestFullscreen){ document.documentElement.requestFullscreen().catch(() => {}); if(screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); }
     else { document.exitFullscreen().catch(() => {}); }
   });
 
@@ -450,23 +557,115 @@
   }
   function resetGame(){
     if(tribePop <= 0) tribePop = 3;
+    inCave = false; document.getElementById("btnCave").innerText = "🚪 Enter Cave"; huntersActiveTimer = 0;
     hp = maxHp; gameOver = false; fireBurnSec = 45; fireOutSec = 0;
     player.x = 9600; player.y = 310; player.zJump = 0; clearToggle(); player.state = "run";
-    wolf.x = 9540; wolf.y = 318; spears = []; raiders = []; raidActive = false; initWorldAnimals(); updateHud();
+    wolf.x = 9540; wolf.y = 318; spears = []; resetWorld(); initWorldAnimals(); updateHud();
   }
 
   function getZScale(y){ const t = (y - WALK_MIN_Y) / (WALK_MAX_Y - WALK_MIN_Y); return 0.72 + Math.max(0, Math.min(1, t)) * 0.42; }
   let campFrame = 0, campTimer = 0, camX = 0;
 
-  function drawSheet8(sheet, frameIdx, screenX, screenY, w, h, flip = false){
-    if(!sheet) return;
-    const cols = 4, rows = 2, fw = sheet.width / cols, fh = sheet.height / rows;
-    const col = frameIdx % cols, row = Math.floor(frameIdx / cols);
-    ctx.save();
-    if(flip){ ctx.translate(screenX + w, screenY); ctx.scale(-1, 1); ctx.drawImage(sheet, col * fw, row * fh, fw, fh, 0, 0, w, h); }
-    else { ctx.drawImage(sheet, col * fw, row * fh, fw, fh, screenX, screenY, w, h); }
-    ctx.restore();
+  function makeCanvas(w, h){ const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
+  // Shrink big sheets once at load: the phone GPU then samples far fewer pixels per frame
+  function shrinkSheet(src){
+    const fh = src.height / 2, k = Math.min(1, 200 / fh);
+    if(k === 1) return src;
+    const c = makeCanvas(Math.round(src.width / 4 * k) * 4, Math.round(fh * k) * 2);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return c;
   }
+  const art = {}, zoneArt = [];
+  function bakeArt(){
+    if(images.Sibertooth){ // companion wolf: silver coat, filtered once at load
+      art.wolf = makeCanvas(images.Sibertooth.width, images.Sibertooth.height);
+      const g = art.wolf.getContext("2d"); g.filter = "grayscale(85%) brightness(1.25)"; g.drawImage(images.Sibertooth, 0, 0);
+    }
+    ["Coast", "Mountain", "Plain", "River", "IceAge", "Volcano"].forEach((key, idx) => {
+      const img = bgImages[key]; if(!img) return;
+      zoneArt[idx] = [false, true].map(mirror => {
+        const c = makeCanvas(802, 360), g = c.getContext("2d");
+        if(mirror){ g.translate(802, 0); g.scale(-1, 1); }
+        g.drawImage(img, 0, 0, 802, 360);
+        return c;
+      });
+    });
+  }
+
+  // water = fixed surface height (null on land). Uses source cropping, so no clip() calls.
+  function drawSheet8(sheet, frameIdx, screenX, screenY, w, h, flip = false, water = null){
+    if(!sheet || !sheet.width) return;
+    const fw = sheet.width / 4, fh = sheet.height / 2, f = frameIdx & 7;
+    const sx = (f & 3) * fw, sy = (f >> 2) * fh;
+    let x = screenX | 0; const y = screenY | 0;
+    if(flip){ ctx.save(); ctx.translate(x + (w | 0), 0); ctx.scale(-1, 1); x = 0; }
+    if(water === null) ctx.drawImage(sheet, sx, sy, fw, fh, x, y, w, h);
+    else {
+      const part = Math.max(0, Math.min(1, (water - y) / h));
+      if(part > 0) ctx.drawImage(sheet, sx, sy, fw, fh * part, x, y, w, h * part);
+      if(part < 1){ ctx.globalAlpha = 0.16; ctx.drawImage(sheet, sx, sy + fh * part, fw, fh * (1 - part), x, y + h * part, w, h * (1 - part)); ctx.globalAlpha = 1; }
+    }
+    if(flip) ctx.restore();
+    if(water !== null){
+      const p = (Date.now() % 1100) / 1100;
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(215, 242, 255, 0.7)";
+      ctx.beginPath(); ctx.ellipse(screenX + w / 2, water, w * (0.22 + p * 0.25), 3 + p * 4, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  // Fixed water surface for a body standing at groundY (null on land)
+  function waterFor(worldX, groundY, h){ return !inCave && isWaterWorldX(worldX) ? groundY - h * 0.4 : null; }
+  function shadow(sx, y, rx, ry, a, water){
+    if(water !== null) return;
+    ctx.fillStyle = "rgba(0,0,0,0.38)"; ctx.beginPath(); ctx.ellipse(sx, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const labels = new Map();
+  function label(text, x, y, color, font){
+    const key = text + color + font;
+    let c = labels.get(key);
+    if(!c){
+      c = makeCanvas(96, 20); const g = c.getContext("2d");
+      g.font = font; g.fillStyle = color; g.textAlign = "center"; g.fillText(text, 48, 15);
+      labels.set(key, c);
+    }
+    ctx.drawImage(c, (x - 48) | 0, (y - 15) | 0);
+  }
+
+  // Water: one tile painted once, then scrolled
+  const waterArt = makeCanvas(896, 145);
+  (() => {
+    const g = waterArt.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 145);
+    gr.addColorStop(0, "rgba(56, 150, 200, 0.55)"); gr.addColorStop(1, "rgba(14, 62, 112, 0.88)");
+    g.fillStyle = gr; g.fillRect(0, 0, 896, 145);
+    g.strokeStyle = "rgba(200, 236, 255, 0.45)"; g.lineWidth = 1.5;
+    for(let row = 0; row < 6; row++){
+      g.beginPath();
+      for(let x = 0; x <= 896; x += 8){ const y = 5 + row * 25 + Math.sin(x / 96 * Math.PI * 2 + row) * 2.5; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    }
+  })();
+  const fishArt = [1, -1].map(dir => {
+    const c = makeCanvas(30, 14), g = c.getContext("2d");
+    g.translate(15, 7); g.scale(dir, 1);
+    g.fillStyle = "#ea580c"; g.beginPath(); g.moveTo(-6, 0); g.lineTo(-14, -5); g.lineTo(-14, 5); g.fill();
+    g.fillStyle = "#fb923c"; g.beginPath(); g.ellipse(0, 0, 8, 3.8, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#111"; g.fillRect(3, -2, 2, 2);
+    return c;
+  });
+  const glowArt = makeCanvas(300, 250);
+  (() => {
+    const g = glowArt.getContext("2d"), gr = g.createRadialGradient(150, 160, 5, 150, 160, 150);
+    gr.addColorStop(0, "rgba(255, 160, 40, 0.5)"); gr.addColorStop(1, "rgba(255, 100, 0, 0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 300, 250);
+  })();
+  function tri(x, y, half, top, color){ ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x - half, y); ctx.lineTo(x, top); ctx.lineTo(x + half, y); ctx.fill(); }
+
+  // Reused every frame: no new arrays, objects or closures while drawing
+  const pool = [], queue = [], byY = (a, b) => a.y - b.y;
+  function push(type, y, ref, idx){
+    const n = queue.length, o = pool[n] || (pool[n] = {});
+    o.type = type; o.y = y; o.ref = ref; o.idx = idx; queue.push(o);
+  }
+  const onScreen = sx => sx >= -120 && sx <= 920;
 
   function update(){
     if(!gameStarted) return;
@@ -474,6 +673,16 @@
       const realP = getRealTimePhase();
       if(realP !== timePhase){ timePhase = realP; document.getElementById("timeName").innerText = timeLabels[timePhase]; }
     }
+    for(const cl of clouds){ cl.x += cl.speed * (isRaining ? 2.5 : 1); if(cl.x > WORLD_W) cl.x = -220; }
+    for(const ca of campAllies){
+      if(++ca.timer >= 8){ ca.frame = (ca.frame + 1) % 8; ca.timer = 0; }
+      if(ca.wild){
+        const phase = (Date.now() / 1000 + ca.x) % 10;
+        ca.key = phase < 5 ? "vanarClimb" : "vanarEat";
+        ca.lift = phase < 5 ? Math.sin(phase / 5 * Math.PI) * 70 : 0;
+      }
+    }
+    for(const p of particles){ p.x += p.vx * (isRaining ? 2.5 : 1); p.y += p.vy; if(p.x < 0) p.x = 800; if(p.y > 350){ p.y = 20; p.x = Math.random() * 800; } }
     if(fireBurnSec > 0){ campTimer++; if(campTimer >= 7){ campFrame = (campFrame + 1) % 8; campTimer = 0; } }
 
     if(gameOver){ player.state = "weep"; player.timer++; if(player.timer >= 8){ player.frame = (player.frame + 1) % 8; player.timer = 0; } return; }
@@ -503,52 +712,65 @@
       if(player.regenTimer >= 90){ player.regenTimer = 0; hp = Math.min(maxHp, hp + 12); updateHud(); if(hp >= maxHp) clearToggle(); }
     }
 
-    const inWater = isWaterWorldX(player.x);
+    const inWater = !inCave && isWaterWorldX(player.x);
     const yMin = inWater ? SWIM_MIN_Y : WALK_MIN_Y;
     const yMax = inWater ? SWIM_MAX_Y : WALK_MAX_Y;
     const moving = Math.hypot(joy.dx, joy.dy) > 0.12;
     if(moving){ player.x += joy.dx * player.speed; player.y += joy.dy * (player.speed * 0.6); }
     if(inWater){ const bob = Math.sin(Date.now() * 0.006 + player.x * 0.02) * 1.6; player.y += bob * 0.1; }
-    player.x = Math.max(40, Math.min(WORLD_W - 40, player.x));
+    if(!Number.isFinite(player.x)) player.x = 9600;
+    if(!Number.isFinite(player.y)) player.y = 310;
+    player.x = Math.max(60, Math.min(WORLD_W - 60, player.x));
     player.y = Math.max(yMin, Math.min(yMax, player.y));
 
     if(inCave){
       player.x = Math.max(80, Math.min(720, player.x));
-      document.getElementById("zoneName").innerText = "Inside Cave 🕯️";
-      document.getElementById("btnCave").style.display = "inline-block";
+      setZone("Inside Cave 🕯️"); setCaveBtn("inline-block");
       if(hp < maxHp && secTick === 0){ hp = Math.min(maxHp, hp + 3); updateHud(); }
     } else {
-      const cb = document.getElementById("btnCave");
-      if(cb) cb.style.display = Math.abs(player.x - 9560) < 260 ? "inline-block" : "none";
-      document.getElementById("zoneName").innerText = zoneNameFor(player.x);
+      setCaveBtn(Math.abs(player.x - 9560) < 260 ? "inline-block" : "none");
+      setZone(zoneNameFor(player.x));
     }
 
     // Periodic raids
-    if(!inCave && !raidActive && raiders.length === 0 && Math.random() < 0.0015) startRaid();
+    if(!inCave && !raidActive && Math.abs(player.x - 9560) < 1400 && Math.random() < 0.0008) startRaid();
+    fillPosts();
 
     // ── Raiders AI (single correct loop) ──────────────────────────────
     for(let i = raiders.length - 1; i >= 0; i--){
       const r = raiders[i];
-      if(r.hp <= 0){ res.obs += 1; res.bone += 1; res.meat += 2; raiders.splice(i, 1); if(raiders.length === 0){ raidActive = false; playSFX("levelup"); } saveProgress(); updateHud(); continue; }
+      if(r.hp <= 0){
+        res.obs += 1; res.bone += 1; res.meat += 2; raiders.splice(i, 1);
+        if(r.post){ r.post.foe = null; r.post.wait = 3600; }
+        if(raidActive && !raiders.some(o => !o.post)){ raidActive = false; playSFX("levelup"); }
+        saveProgress(); updateHud(); continue;
+      }
       if(r.atkTimer > 0) r.atkTimer--;
-      const targetX = inCave ? 9520 : player.x;
-      const targetY = inCave ? 295 : player.y;
+      const toPlayer = Math.hypot(player.x - r.x, player.y - r.y);
+      const hunting = !inCave && (r.post ? (toPlayer < 300 || (r.hp < r.maxHp && toPlayer < 600)) && Math.abs(r.x - r.post.x) < 700 : toPlayer < 400);
+      let targetX, targetY, speed = 2.5;
+      if(hunting){ targetX = player.x; targetY = player.y; }
+      else if(r.post){
+        if(r.x > r.post.x + 90) r.dir = -1; else if(r.x < r.post.x - 90) r.dir = 1;
+        targetX = r.x + r.dir * 60; targetY = 308; speed = 1;
+      } else { targetX = 9560; targetY = 300; }
       const d = Math.hypot(targetX - r.x, targetY - r.y);
+      r.facingLeft = targetX < r.x;
       if(d > 48){
         r.isAttacking = false;
-        const ang = Math.atan2(targetY - r.y, targetX - r.x);
-        r.x += Math.cos(ang) * 2.5; r.y += Math.sin(ang) * 1.6;
-        r.timer++; if(r.timer >= 5){ r.frame = (r.frame + 1) % 8; r.timer = 0; }
+        r.x += (targetX - r.x) / d * speed; r.y += (targetY - r.y) / d * speed * 0.65;
       } else {
         r.isAttacking = true;
-        r.timer++; if(r.timer >= 5){ r.frame = (r.frame + 1) % 8; r.timer = 0; }
         if(r.atkTimer === 0){
           r.atkTimer = 50; playSFX("hit");
-          if(!inCave && d < 55){ hp = Math.max(0, hp - 10); updateHud(); if(hp <= 0){ gameOver = true; clearToggle(); } }
-          else if(inCave && tribePop > 1 && Math.random() < 0.25){ tribePop--; updateHud(); }
+          if(hunting && d < 55){ hp = Math.max(0, hp - 10); updateHud(); if(hp <= 0){ gameOver = true; clearToggle(); } }
+          else if(!hunting && tribePop > 1 && Math.random() < 0.12){ tribePop--; updateHud(); }
         }
       }
+      if(++r.timer >= 5){ r.frame = (r.frame + 1) % 8; r.timer = 0; }
     }
+
+    updateComps();
 
     if(hasWolf){
       if(wolf.atkTimer > 0) wolf.atkTimer--;
@@ -558,7 +780,8 @@
       const wDist = Math.hypot(targetX - wolf.x, targetY - wolf.y);
       if(wDist > 12){
         const wAng = Math.atan2(targetY - wolf.y, targetX - wolf.x);
-        wolf.vx = Math.cos(wAng) * 4.0; wolf.x += wolf.vx; wolf.y += Math.sin(wAng) * 2.8;
+        const wsp = Math.min(wDist, nearestEnemy ? 4.5 : 7.0);
+        wolf.vx = Math.cos(wAng) * wsp; wolf.x += wolf.vx; wolf.y += Math.sin(wAng) * 2.8;
         wolf.timer++; if(wolf.timer >= 5){ wolf.frame = (wolf.frame + 1) % 8; wolf.timer = 0; }
       } else wolf.frame = 0;
       if(nearestEnemy && Math.hypot(nearestEnemy.x - wolf.x, nearestEnemy.y - wolf.y) < 44 && wolf.atkTimer === 0){
@@ -569,7 +792,9 @@
     tribeMembers.forEach((tm, idx) => {
       if(idx >= tribePop - 1) return;
       if(tm.atkTimer > 0) tm.atkTimer--;
-      let target = raiders[0] || null;
+      const following = tm.role === "hunter" && huntersActiveTimer > 0;
+      let target = raiders.find(r => Math.abs(r.x - (following ? player.x : 9560)) < (following ? 460 : 340)) || null;
+      if(!following && Math.abs(tm.x - 9560) > 900){ tm.x = tm.role === "guard" ? 9460 + idx * 70 : 9510 + (idx - 2) * 32; tm.y = tm.role === "guard" ? 280 : 318; }
       if(!target){
         if(tm.role === "hunter" && huntersActiveTimer > 0) target = animals.find(a => Math.hypot(a.x - player.x, a.y - player.y) < 460);
         else if(tm.role === "guard") target = animals.find(a => Math.abs(a.x - 9560) < 460);
@@ -583,7 +808,8 @@
       if(dist > 45){
         tm.isAttacking = false;
         const ang = Math.atan2(ty - tm.y, tx - tm.x);
-        tm.x += Math.cos(ang) * 3.6; tm.y += Math.sin(ang) * 2.4;
+        const tsp = following && !target ? 7 : 3.6;
+        tm.x += Math.cos(ang) * tsp; tm.y += Math.sin(ang) * tsp * 0.67;
         tm.timer++; if(tm.timer >= 5){ tm.frame = (tm.frame + 1) % 8; tm.timer = 0; }
       } else if(target){
         tm.isAttacking = true;
@@ -643,7 +869,9 @@
       if(a.aiState === "roam"){ a.aiTimer--; if(a.aiTimer <= 0){ a.aiTimer = 90 + Math.random() * 100; a.vx = (Math.random() - 0.5) * 2.5; a.vy = (Math.random() - 0.5) * 1.2; } }
       a.x += a.vx; a.y += a.vy;
       if(a.x < 120 || a.x > WORLD_W - 90) a.vx *= -1;
-      if(a.y < yMin || a.y > yMax) a.vy *= -1;
+      a.x = Math.max(60, Math.min(WORLD_W - 60, a.x));
+      if(a.y < WALK_MIN_Y){ a.y = WALK_MIN_Y; a.vy = Math.abs(a.vy); }
+      if(a.y > WALK_MAX_Y){ a.y = WALK_MAX_Y; a.vy = -Math.abs(a.vy); }
       a.timer++;
       if(a.aiState === "graze"){ if(a.timer >= 18){ a.frame = a.frame === 0 ? 1 : 0; a.timer = 0; } }
       else if(a.timer >= 6){ a.frame = (a.frame + 1) % 8; a.timer = 0; }
@@ -662,12 +890,14 @@
   }
 
   const clouds = Array.from({ length: 6 }, (_, i) => ({ x: i * 420, y: 20 + (i % 3) * 22, w: 140 + (i % 2) * 60, speed: 0.25 + (i % 3) * 0.1 }));
-  const particles = Array.from({ length: 28 }, () => ({ x: Math.random() * 800, y: Math.random() * 340, vx: -0.4 - Math.random() * 0.6, vy: 0.3 + Math.random() * 0.5, size: 2 + Math.random() * 2.5, phase: Math.random() * Math.PI * 2 }));
+  const particles = Array.from({ length: 10 }, () => ({ x: Math.random() * 800, y: Math.random() * 340, vx: -0.4 - Math.random() * 0.6, vy: 0.3 + Math.random() * 0.5, size: 2 + Math.random() * 2.5, phase: Math.random() * Math.PI * 2 }));
 
   function drawTribeHut(sx){
-    if(hutLvl === 0 || sx < -150 || sx > 950) return;
+    if(sx < -150 || sx > 950) return;
     ctx.save();
-    if(hutLvl === 1){
+    if(hutLvl === 0){
+      tri(sx, 262, 48, 192, "#8a5a2b"); tri(sx, 262, 17, 220, "#2b1b10");
+    } else if(hutLvl === 1){
       ctx.fillStyle = "#78350f"; ctx.fillRect(sx - 40, 205, 80, 55);
       ctx.fillStyle = "#b45309"; ctx.beginPath(); ctx.moveTo(sx - 50, 205); ctx.lineTo(sx, 165); ctx.lineTo(sx + 50, 205); ctx.fill();
       ctx.fillStyle = "#1f2937"; ctx.fillRect(sx - 12, 230, 24, 30);
@@ -697,8 +927,64 @@
     ctx.restore();
   }
 
+  const skies = ["#5fa8d3", "#7b93a8", "#6f9f78", "#5d97a0", "#b9d3e6", "#5a2620"];
+  function dot(x, y, d){
+    const my = 10 + Math.max(0, Math.min(1, (y - WALK_MIN_Y) / (WALK_MAX_Y - WALK_MIN_Y))) * 32;
+    ctx.fillRect((636 + x / WORLD_W * 150 - d / 2) | 0, (my - d / 2) | 0, d, d);
+  }
+  const F9 = "bold 9px sans-serif", F14 = "14px sans-serif";
+  function drawEntity(type, e){
+    if(type === "fire"){
+      const sx = 9560 - camX;
+      if(fireBurnSec > 0) drawSheet8(images.campfire, campFrame, sx - 35, 219, 70, 70);
+      else { ctx.fillStyle = "#374151"; ctx.beginPath(); ctx.ellipse(sx, 282, 22, 8, 0, 0, Math.PI * 2); ctx.fill(); label("🔥 OUT!", sx, 268, "#ef4444", F9); }
+      return;
+    }
+    const sx = e.x - camX;
+    if(type === "wolf"){
+      const sc = getZScale(e.y) * 0.62, w = 115 * sc, h = 100 * sc, wl = waterFor(e.x, e.y, h);
+      shadow(sx, e.y, 20 * sc, 7 * sc, 0.35, wl);
+      drawSheet8(art.wolf, e.frame, sx - w / 2, e.y - h, w, h, e.vx < 0, wl);
+      label("🐺", sx, e.y - h - 2, "#38bdf8", F9);
+    } else if(type === "tribe"){
+      const sc = getZScale(e.y) * 0.88, w = 95 * sc, h = w, wl = waterFor(e.x, e.y, h), guard = e.role === "guard";
+      shadow(sx, e.y, 22 * sc, 8 * sc, 0.35, wl);
+      drawSheet8(e.isAttacking ? (guard ? images.fight : images.throw) : images.run, e.frame, sx - w / 2, e.y - h, w, h, !e.facingRight, wl);
+      if(guard && timePhase === 2){ ctx.fillStyle = "#f97316"; ctx.fillRect(sx + 14 * sc, e.y - 52 * sc, 8, 10); }
+      label(guard ? "🛡️ Guard" : "🏹 Hunter", sx, e.y - h - 2, guard ? "#60a5fa" : "#4ade80", F9);
+    } else if(type === "ally"){
+      const sc = getZScale(e.y) * 0.9, w = 92 * sc, h = w, wl = waterFor(e.x, e.y, h);
+      shadow(sx, e.y, 20 * sc, 7 * sc, 0.35, wl);
+      drawSheet8(images[e.key], e.frame, sx - w / 2, e.y - h - e.lift, w, h, e.flip, wl);
+      label(e.name, sx, e.y - h - e.lift - 2, "#fde047", F9);
+    } else if(type === "player"){
+      const sc = getZScale(e.y), w = 105 * sc, h = w, wl = waterFor(e.x, e.y, h);
+      const py = e.y - e.zJump + (wl !== null ? Math.sin(Date.now() * 0.006 + e.x * 0.02) * 1.6 : 0);
+      shadow(sx, e.y, 26 * sc, 9 * sc, 0.4, wl);
+      ctx.fillStyle = weaponLvl >= 4 ? "#ef4444" : "#f59e0b";
+      ctx.beginPath(); ctx.arc(sx + Math.cos(e.aimAngle) * 45 * sc, py - 45 * sc, weaponLvl >= 4 ? 6 : 4, 0, Math.PI * 2); ctx.fill();
+      drawSheet8(images[e.state] || images.run, e.frame, sx - w / 2, py - h, w, h, !e.facingRight, wl);
+    } else if(type === "animal"){
+      const sc = getZScale(e.y) * (e.isBoss ? 1.45 : 1), w = 125 * sc, h = 110 * sc, wl = waterFor(e.x, e.y, h);
+      shadow(sx, e.y, 32 * sc, 10 * sc, 0.45, wl);
+      drawSheet8(images[e.type], e.frame, sx - w / 2, e.y - h, w, h, e.vx < 0, wl);
+      if(e.isBoss){
+        ctx.fillStyle = "#000"; ctx.fillRect(sx - 45, e.y - h - 18, 90, 8);
+        ctx.fillStyle = "#ef4444"; ctx.fillRect(sx - 44, e.y - h - 17, 88 * Math.max(0, e.hp / e.maxHp), 6);
+        label("👑 ALPHA BOSS", sx, e.y - h - 22, "#fbbf24", "bold 11px sans-serif");
+      } else if(e.aiState === "graze") label("🌿", sx, e.y - h - 4, "#fff", F14);
+      else if(e.angryAtPlayer || e.aiState === "huntPrey") label("💢", sx, e.y - h - 4, "#fff", F14);
+    } else {
+      const sc = getZScale(e.y) * 0.95, w = 110 * sc, h = 100 * sc, wl = waterFor(e.x, e.y, h);
+      shadow(sx, e.y, 30 * sc, 10 * sc, 0.35, wl);
+      drawSheet8(e.isGoblin ? images.goblin : images.neanAtk, e.frame, sx - w / 2, e.y - h, w, h, e.facingLeft, wl);
+      ctx.fillStyle = "#000"; ctx.fillRect(sx - 25, e.y - h - 12, 50, 5);
+      ctx.fillStyle = "#ef4444"; ctx.fillRect(sx - 24, e.y - h - 11, 48 * Math.max(0, e.hp / e.maxHp), 3);
+      label(e.isGoblin ? "👺 Pygmy" : "🪓 Raider", sx, e.y - h - 16, "#fca5a5", F9);
+    }
+  }
+
   function draw(){
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
     const now = Date.now() * 0.002, windPower = isRaining ? 4.5 : 1.5;
 
     if(inCave){
@@ -712,229 +998,88 @@
       });
       [260, 350, 440].forEach(bx => { ctx.fillStyle = "#57534e"; ctx.fillRect(bx, 268, 55, 16); ctx.fillStyle = "#92400e"; ctx.fillRect(bx + 4, 265, 47, 6); });
     } else {
-      /* ── 6 zones stretched across 24,000px world ── */
-      const zoneList = [
-        { key: "Coast" }, { key: "Mountain" }, { key: "Plain" },
-        { key: "River" }, { key: "IceAge" }, { key: "Volcano" }
-      ];
-      const waterVisible = (camX < 2200 + 800) || (camX + 800 > 12050 && camX < 15950);
-      zoneList.forEach((zObj, idx) => {
-        const zStart = idx * ZONE_W, zEnd = zStart + ZONE_W;
-        const sStart = Math.max(zStart, camX), sEnd = Math.min(zEnd, camX + 800);
-        if(sEnd <= sStart) return;
-        const img = bgImages[zObj.key]; if(!img) return;
-        ctx.save();
-        ctx.filter = bgFilter[zObj.key] || "none";
-        const srcX = (sStart - zStart) / ZONE_W * img.width;
-        const srcW = (sEnd - sStart) / ZONE_W * img.width;
-        const dx = sStart - camX, dw = sEnd - sStart;
-        ctx.drawImage(img, srcX, 0, srcW, img.height * 0.55, dx, 0, dw, 360 * 0.55);
-        ctx.drawImage(img, srcX, img.height * 0.55, srcW, img.height * 0.45, dx, 360 * 0.55, dw, 360 * 0.45);
-        ctx.restore();
-
-        if(idx === 0 || idx === 3){ // water zones: surface band
-          const wStart = Math.max(sStart, idx === 0 ? 0 : 12050);
-          const wEnd = Math.min(sEnd, idx === 0 ? 2200 : 15950);
-          if(wEnd > wStart){
-            const wx = wStart - camX, ww = wEnd - wStart;
-            const grad = ctx.createLinearGradient(wx, 330, wx, 360);
-            grad.addColorStop(0, "rgba(30, 90, 140, 0.45)"); grad.addColorStop(1, "rgba(30, 90, 140, 0.15)");
-            ctx.fillStyle = grad; ctx.fillRect(wx, 330, ww, 30);
-            ctx.fillStyle = "rgba(135, 206, 250, 0.35)";
-            ctx.beginPath(); ctx.moveTo(wx, 330); ctx.bezierCurveTo(wx + ww * 0.3, 334, wx + ww * 0.7, 326, wx + ww, 330); ctx.lineTo(wx + ww, 360); ctx.lineTo(wx, 360); ctx.fill();
-          }
+      const first = Math.floor(camX / ZONE_W), last = Math.min(5, Math.floor((camX + 799) / ZONE_W));
+      for(let idx = first; idx <= last; idx++){
+        const z0 = idx * ZONE_W - camX, tiles = zoneArt[idx];
+        if(!tiles){ ctx.fillStyle = skies[idx]; ctx.fillRect(Math.max(0, z0), 0, 800, 360); ctx.fillStyle = "rgba(60, 40, 20, 0.45)"; ctx.fillRect(Math.max(0, z0), 250, 800, 110); continue; }
+        for(let t = 0; t < 5; t++){
+          const tx = Math.round(z0 + t * 800);
+          if(tx < 800 && tx + 800 > 0) ctx.drawImage(tiles[t & 1], tx, 0);
         }
-        if(idx === 3){ // River fish hints
-          ctx.fillStyle = "#fb923c";
-          for(let f = 0; f < 10; f++){
-            const fx = sStart + ((f * 270 + now * (f % 2 === 0 ? 60 : -50) + ZONE_W) % ZONE_W);
-            const fy = 280 + (f * 21) % 70;
-            const sx = fx - camX;
-            if(sx >= -15 && sx <= 815){ ctx.beginPath(); ctx.ellipse(sx, fy, 6, 2.8, 0, 0, Math.PI * 2); ctx.fill(); }
-          }
-        } else if(idx === 4){ // IceAge snow
-          ctx.fillStyle = "rgba(255,255,255,0.5)";
-          for(let s = 0; s < 28; s++){
-            const sx = sStart + ((s * 101 + now * 48) % ZONE_W) - camX;
-            const sy = (s * 57 + now * 95) % 350;
-            if(sx >= 0 && sx <= 800){ ctx.beginPath(); ctx.arc(sx, sy, (s % 2) + 1.4, 0, Math.PI * 2); ctx.fill(); }
-          }
-        } else if(idx === 5){ // Volcano embers
-          ctx.fillStyle = "rgba(153, 27, 27, 0.3)"; ctx.fillRect(sStart - camX, 0, dw, 360);
-          ctx.fillStyle = "#fb923c";
-          for(let e = 0; e < 18; e++){
-            const ex = sStart + ((e * 87 + Math.sin(now + e) * 32) % ZONE_W) - camX;
-            const ey = 342 - ((e * 51 + now * 84) % 300);
-            if(ex >= 0 && ex <= 800){ ctx.beginPath(); ctx.arc(ex, ey, 1.8, 0, Math.PI * 2); ctx.fill(); }
-          }
-        }
-      });
-      drawTribeHut(9560 - camX);
-
-      clouds.forEach(cl => {
-        cl.x += cl.speed * (isRaining ? 2.5 : 1); if(cl.x > WORLD_W) cl.x = -220;
-        const sx = cl.x - camX * 0.5;
-        if(sx > -240 && sx < 940){
-          ctx.fillStyle = timePhase === 2 ? "rgba(190, 210, 255, 0.07)" : "rgba(255, 255, 255, 0.15)";
-          ctx.beginPath(); ctx.ellipse(sx, cl.y, cl.w, 18, 0, 0, Math.PI * 2); ctx.fill();
-        }
-      });
-
-      /* ── Render list (sorted by y) ── */
-      let renderList = [];
-
-      // Campfire
-      renderList.push({
-        y: 285,
-        draw: () => {
-          const sx = 9560 - camX;
-          if(sx > -120 && sx < 900){
-            if(fireBurnSec > 0) drawSheet8(images.campfire, campFrame, sx - 35, 285 - 66, 70, 70, false);
-            else {
-              ctx.fillStyle = "#374151"; ctx.beginPath(); ctx.ellipse(sx, 282, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = "#ef4444"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.fillText("🔥 OUT!", sx, 268); ctx.textAlign = "left";
-            }
-          }
-        }
-      });
-
-      // Wolf
-      if(hasWolf){
-        renderList.push({ y: wolf.y, draw: () => {
-          const sc = getZScale(wolf.y) * 0.62, w = 115 * sc, h = 100 * sc, sx = wolf.x - camX;
-          ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.ellipse(sx, wolf.y, 20 * sc, 7 * sc, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.save(); ctx.filter = "grayscale(85%) brightness(1.25)";
-          drawSheet8(images.Sibertooth, wolf.frame, sx - w / 2, wolf.y - h, w, h, wolf.vx < 0); ctx.restore();
-          ctx.fillStyle = "#38bdf8"; ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center"; ctx.fillText("🐺", sx, wolf.y - h - 2); ctx.textAlign = "left";
-        }});
       }
 
-      // Tribe members
-      tribeMembers.forEach((tm, idx) => {
-        if(idx >= tribePop - 1) return;
-        renderList.push({ y: tm.y, draw: () => {
-          const sc = getZScale(tm.y) * 0.88, w = 95 * sc, h = 95 * sc, sx = tm.x - camX;
-          if(sx < -110 || sx > 910) return;
-          ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.ellipse(sx, tm.y, 22 * sc, 8 * sc, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.save(); ctx.filter = tm.role === "guard" ? "hue-rotate(190deg) brightness(0.95)" : "hue-rotate(95deg)";
-          drawSheet8(tm.isAttacking ? images.fight : images.run, tm.frame, sx - w / 2, tm.y - h, w, h, !tm.facingRight); ctx.restore();
-          if(tm.role === "guard" && timePhase === 2){ ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(sx + 18 * sc, tm.y - 46 * sc, 6, 0, Math.PI * 2); ctx.fill(); }
-          ctx.fillStyle = tm.role === "guard" ? "#60a5fa" : "#4ade80"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(tm.role === "guard" ? "🛡️ Guard" : "🏹 Hunter", sx, tm.y - h - 2); ctx.textAlign = "left";
-        }});
-      });
-
-      // Camp allies (cook, kids, vanar, jamawant)
-      campAllies.forEach(ca => {
-        ca.timer = (ca.timer || 0) + 1;
-        if(ca.timer >= 8){ ca.frame = (ca.frame || 0) + 1; if(ca.frame >= 8) ca.frame = 0; ca.timer = 0; }
-        renderList.push({ y: ca.y, draw: () => {
-          const sx = ca.x - camX;
-          if(sx < -110 || sx > 910) return;
-          const sc = getZScale(ca.y) * 0.85, w = 86 * sc, h = 86 * sc;
-          ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.ellipse(sx, ca.y, 20 * sc, 7 * sc, 0, 0, Math.PI * 2); ctx.fill();
-          drawSheet8(images[ca.key], ca.frame, sx - w / 2, ca.y - h, w, h, ca.flip);
-          ctx.fillStyle = "#fde047"; ctx.font = "bold 8.5px sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(ca.name, sx, ca.y - h - 2); ctx.textAlign = "left";
-        }});
-      });
-
-      // Player
-      const inWaterP = isWaterWorldX(player.x);
-      renderList.push({ y: player.y, draw: () => {
-        const sc = getZScale(player.y), w = 105 * sc, h = 105 * sc, sx = player.x - camX;
-        const py = player.y - player.zJump + (inWaterP ? Math.sin(Date.now() * 0.006 + player.x * 0.02) * 1.6 : 0);
-        ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.ellipse(sx, player.y, 26 * sc, 9 * sc, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = weaponLvl >= 4 ? "#ef4444" : "#f59e0b";
-        ctx.beginPath(); ctx.arc(sx + Math.cos(player.aimAngle) * 45 * sc, py - 45 * sc, weaponLvl >= 4 ? 6 : 4, 0, Math.PI * 2); ctx.fill();
-        drawSheet8(images[player.state] || images.run, player.frame, sx - w / 2, py - h, w, h, !player.facingRight);
-      }});
-
-      // Animals
-      animals.forEach(a => {
-        renderList.push({ y: a.y, draw: () => {
-          const sx = a.x - camX; if(sx < -180 || sx > 980) return;
-          const sc = getZScale(a.y) * (a.isBoss ? 1.45 : 1), w = 125 * sc, h = 110 * sc;
-          ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.beginPath(); ctx.ellipse(sx, a.y, 32 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.fill();
-          drawSheet8(images[a.type], a.frame, sx - w / 2, a.y - h, w, h, a.vx < 0);
-          if(a.isBoss){
-            ctx.fillStyle = "#000"; ctx.fillRect(sx - 45, a.y - h - 18, 90, 8);
-            ctx.fillStyle = "#ef4444"; ctx.fillRect(sx - 44, a.y - h - 17, 88 * (a.hp / a.maxHp), 6);
-            ctx.fillStyle = "#fbbf24"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.fillText("👑 ALPHA BOSS", sx, a.y - h - 22); ctx.textAlign = "left";
-          } else {
-            ctx.font = "14px sans-serif"; ctx.textAlign = "center";
-            if(a.aiState === "graze") ctx.fillText("🌿", sx, a.y - h - 4);
-            else if(a.angryAtPlayer || a.aiState === "huntPrey") ctx.fillText("💢", sx, a.y - h - 4);
-            ctx.textAlign = "left";
-          }
-        }});
-      });
-
-      // Raiders
-      raiders.forEach(r => {
-        renderList.push({ y: r.y, draw: () => {
-          const sx = r.x - camX; if(sx < -120 || sx > 920) return;
-          const sc = getZScale(r.y) * 0.95, w = 110 * sc, h = 100 * sc;
-          ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.ellipse(sx, r.y, 30 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.save(); ctx.filter = "invert(80%) hue-rotate(180deg) saturate(3) contrast(1.4)";
-          const sheet = r.isGoblin ? images.goblin : (images.neanAtk || images.fight);
-          drawSheet8(sheet, r.frame || 0, sx - w / 2, r.y - h, w, h, r.x > player.x); ctx.restore();
-          ctx.fillStyle = "#000"; ctx.fillRect(sx - 25, r.y - h - 12, 50, 5);
-          ctx.fillStyle = "#ef4444"; ctx.fillRect(sx - 24, r.y - h - 11, 48 * (r.hp / r.maxHp), 3);
-          ctx.fillStyle = "#fca5a5"; ctx.font = "bold 9.5px sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(r.isGoblin ? "👺 Pygmy" : "🪓 Raider", sx, r.y - h - 16); ctx.textAlign = "left";
-        }});
-      });
-
-      renderList.sort((a, b) => a.y - b.y); renderList.forEach(item => item.draw());
-
-      // Spears
-      spears.forEach(s => {
-        const sx = s.x - camX; if(sx < -80 || sx > 880 || !images.spear) return;
-        ctx.save(); ctx.translate(sx, s.y); ctx.rotate(s.angle);
-        if(s.fire){ ctx.fillStyle = "rgba(255, 100, 0, 0.75)"; ctx.beginPath(); ctx.arc(20, 0, 11, 0, Math.PI * 2); ctx.fill(); }
-        drawSheet8(images.spear, 0, -30, -12, 60, 24, false); ctx.restore();
-      });
-
-      // Particles
-      particles.forEach(p => {
-        p.x += p.vx * (isRaining ? 2.5 : 1); p.y += timePhase === 2 ? Math.sin(now * 2 + p.phase) * 0.4 : p.vy;
-        if(p.x < 0) p.x = 800; if(p.y > 350){ p.y = 20; p.x = Math.random() * 800; }
-        ctx.fillStyle = timePhase === 2 ? `rgba(190, 255, 80, ${0.4 + Math.sin(now * 4 + p.phase) * 0.4})` : "rgba(134, 179, 75, 0.65)";
-        ctx.beginPath();
-        if(timePhase === 2) ctx.arc(p.x, p.y, p.size * 0.9, 0, Math.PI * 2);
-        else ctx.ellipse(p.x, p.y, p.size * 1.4, p.size * 0.7, now + p.phase, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      if(timePhase === 1){ ctx.fillStyle = "rgba(217, 95, 24, 0.28)"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-      else if(timePhase === 2){
-        ctx.fillStyle = "rgba(8, 14, 38, 0.62)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-        stars.forEach(st => { ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill(); });
-        if(fireBurnSec > 0){
-          const fsx = 9560 - camX;
-          if(fsx > -150 && fsx < 950){
-            const grad = ctx.createRadialGradient(fsx, 270, 5, fsx, 270, 150);
-            grad.addColorStop(0, "rgba(255, 160, 40, 0.5)"); grad.addColorStop(1, "rgba(255, 100, 0, 0)");
-            ctx.fillStyle = grad; ctx.fillRect(0, 110, 800, 250);
-          }
+      // Water and fish
+      for(let w = 0; w < 2; w++){
+        const from = w ? 12050 : 0, to = w ? 15950 : 2200;
+        const a = Math.max(from, camX) - camX, b = Math.min(to, camX + 800) - camX;
+        if(b <= a) continue;
+        const off = (camX + a + now * 14) % 96;
+        ctx.drawImage(waterArt, off, 0, b - a, 145, a, 215, b - a, 145);
+        if(!w) continue;
+        for(let f = 0; f < 30; f++){
+          const dir = f & 1 ? -1 : 1, span = to - from - 40;
+          const sx = from + 20 + (((f * 397 + dir * now * (22 + f % 5 * 6)) % span) + span) % span - camX;
+          if(onScreen(sx)) ctx.drawImage(fishArt[f & 1], (sx - 15) | 0, 245 + (f * 37) % 100);
         }
+      }
+
+      // Ice Age snow / Volcano embers
+      if(camX + 800 > 16000){
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        for(let n = 0; n < 24; n++){ const sx = (n * 101 + now * 48) % 800, wx = sx + camX; if(wx >= 16000 && wx < 20000) ctx.fillRect(sx, (n * 57 + now * 95) % 350, 3, 3); }
+        ctx.fillStyle = "#fb923c";
+        for(let n = 0; n < 14; n++){ const sx = (n * 87 + now * 20) % 800; if(sx + camX >= 20000) ctx.fillRect(sx, 342 - ((n * 51 + now * 84) % 300), 3, 3); }
+      }
+
+      drawTribeHut(9560 - camX);
+
+      ctx.fillStyle = timePhase === 2 ? "rgba(190, 210, 255, 0.07)" : "rgba(255, 255, 255, 0.15)";
+      for(const cl of clouds){
+        const sx = cl.x - camX * 0.5;
+        if(sx > -cl.w && sx < 800 + cl.w){ ctx.beginPath(); ctx.ellipse(sx, cl.y, cl.w, 18, 0, 0, Math.PI * 2); ctx.fill(); }
+      }
+
+      queue.length = 0;
+      if(onScreen(9560 - camX)) push("fire", 285, null);
+      if(hasWolf && onScreen(wolf.x - camX)) push("wolf", wolf.y, wolf);
+      for(let n = 0; n < tribeMembers.length && n < tribePop - 1; n++) if(onScreen(tribeMembers[n].x - camX)) push("tribe", tribeMembers[n].y, tribeMembers[n]);
+      for(const ca of campAllies) if(onScreen(ca.x - camX)) push("ally", ca.y, ca);
+      for(const c of comps) if(onScreen(c.x - camX)) push("ally", c.y, c);
+      push("player", player.y, player);
+      for(const a of animals) if(onScreen(a.x - camX)) push("animal", a.y, a);
+      for(const r of raiders) if(onScreen(r.x - camX)) push("raider", r.y, r);
+      queue.sort(byY);
+      for(let n = 0; n < queue.length; n++) drawEntity(queue[n].type, queue[n].ref);
+
+      for(const sp of spears){
+        const sx = sp.x - camX; if(!onScreen(sx) || !images.spear) continue;
+        ctx.save(); ctx.translate(sx, sp.y); ctx.rotate(sp.angle);
+        if(sp.fire){ ctx.fillStyle = "rgba(255, 100, 0, 0.75)"; ctx.beginPath(); ctx.arc(20, 0, 11, 0, Math.PI * 2); ctx.fill(); }
+        drawSheet8(images.spear, 0, -30, -12, 60, 24, false); ctx.restore();
+      }
+
+      ctx.fillStyle = timePhase === 2 ? "#beff50" : "#86b34b";
+      if(timePhase === 2) for(const p of particles) ctx.fillRect(p.x | 0, p.y | 0, 3, 3);
+
+      if(timePhase === 1){ ctx.fillStyle = "rgba(217, 95, 24, 0.28)"; ctx.fillRect(0, 0, 800, 360); }
+      else if(timePhase === 2){
+        ctx.fillStyle = "rgba(8, 14, 38, 0.62)"; ctx.fillRect(0, 0, 800, 360);
+        ctx.fillStyle = "#e8e8f0";
+        for(const st of stars) ctx.fillRect(st.x | 0, st.y | 0, 2, 2);
+        if(fireBurnSec > 0 && onScreen(9560 - camX)) ctx.drawImage(glowArt, (9560 - camX - 150) | 0, 110);
       }
 
       if(isRaining){
         ctx.strokeStyle = "rgba(180, 215, 255, 0.6)"; ctx.lineWidth = 1.5; ctx.beginPath();
-        raindrops.forEach(r => { ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - 3, r.y + r.len); }); ctx.stroke();
-        if(lightningAlpha > 0){ ctx.fillStyle = `rgba(255, 255, 255, ${lightningAlpha})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+        for(const r of raindrops){ ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - 3, r.y + r.len); } ctx.stroke();
+        if(lightningAlpha > 0){ ctx.fillStyle = "#fff"; ctx.globalAlpha = Math.min(1, lightningAlpha); ctx.fillRect(0, 0, 800, 360); ctx.globalAlpha = 1; }
       }
 
       // Minimap
-      const mmW = 150, mmH = 32, mmX = 636, mmY = 10;
-      ctx.fillStyle = "rgba(15, 20, 28, 0.78)"; ctx.fillRect(mmX, mmY, mmW, mmH);
-      ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1.5; ctx.strokeRect(mmX, mmY, mmW, mmH);
-      ctx.fillStyle = "#22c55e"; ctx.beginPath(); ctx.arc(mmX + (player.x / WORLD_W) * mmW, mmY + ((player.y - WALK_MIN_Y) / (WALK_MAX_Y - WALK_MIN_Y)) * mmH, 3.5, 0, Math.PI * 2); ctx.fill();
-      animals.forEach(a => { ctx.fillStyle = a.isBoss ? "#fbbf24" : "#ef4444"; ctx.beginPath(); ctx.arc(mmX + (a.x / WORLD_W) * mmW, mmY + ((a.y - WALK_MIN_Y) / (WALK_MAX_Y - WALK_MIN_Y)) * mmH, a.isBoss ? 4.5 : 2.5, 0, Math.PI * 2); ctx.fill(); });
-      raiders.forEach(r => { ctx.fillStyle = "#f87171"; ctx.beginPath(); ctx.arc(mmX + (r.x / WORLD_W) * mmW, mmY + ((r.y - WALK_MIN_Y) / (WALK_MAX_Y - WALK_MIN_Y)) * mmH, 2.5, 0, Math.PI * 2); ctx.fill(); });
+      ctx.fillStyle = "rgba(15, 20, 28, 0.78)"; ctx.fillRect(636, 10, 150, 32);
+      for(const a of animals){ ctx.fillStyle = a.isBoss ? "#fbbf24" : "#ef4444"; dot(a.x, a.y, a.isBoss ? 8 : 4); }
+      ctx.fillStyle = "#f87171"; for(const r of raiders) dot(r.x, r.y, 4);
+      ctx.fillStyle = "#22c55e"; dot(player.x, player.y, 6);
     }
 
     if(gameOver){
@@ -945,10 +1090,26 @@
     }
   }
 
-  function gameLoop(){ update(); draw(); requestAnimationFrame(gameLoop); }
-  setTimeout(() => { if(!gameStarted) draw(); }, 500);
+  const STEP = 1000 / 60;
+  let lastErr = "", lastT = 0, acc = 0;
+  function gameLoop(t){
+    requestAnimationFrame(gameLoop);
+    let dt = lastT ? t - lastT : STEP; lastT = t || 0;
+    if(Math.abs(dt - STEP) < 2) dt = STEP;      // ignore timer jitter on 60 Hz screens
+    acc += Math.min(dt, 100);                   // no huge jump after switching apps
+    if(acc < STEP) return;                      // 90 / 120 Hz screens: draw at 60
+    try {
+      while(acc >= STEP){ update(); acc -= STEP; } // slow phone: game speed stays the same
+      draw();
+    } catch(e){ acc = 0; if(e.message !== lastErr){ lastErr = e.message; console.error(e); } }
+  }
+  for(const k in bgFiles) loadAsset("bg" + k, bgFiles[k], null, img => { if(img) bgImages[k] = img; checkStart(); });
+  for(const k in spriteFiles) loadAsset(k, spriteFiles[k], spriteFallback[k], img => { if(img) images[k] = shrinkSheet(makeTransparent(img)); checkStart(); });
+  resetWorld();
+  requestAnimationFrame(gameLoop);
 
   document.getElementById("btnPlay").addEventListener("click", () => {
+    if(loadedCount < totalAssets) return;
     initAudio(); playSFX("levelup");
     document.getElementById("startScreen").style.display = "none";
     gameStarted = true;
