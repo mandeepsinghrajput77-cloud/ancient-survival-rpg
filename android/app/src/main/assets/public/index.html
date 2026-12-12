@@ -212,7 +212,69 @@
     if(x < 20000) return "Ice Age ❄️";
     return "Volcano 🌋";
   }
-  let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
+  
+// Territory Squads: 20 Goblins before Volcano (flee at 10 dead, respawn 20 after 20s)
+// & 8 Neanderthals in Mountain (flee at 6 dead, respawn 10 after 10s)
+const goblinSquad = { active: false, fleeing: false, dead: 0, timer: 0 };
+const neanSquad = { active: false, fleeing: false, dead: 0, timer: 0, nextCount: 8 };
+
+function updateTerritorySquads() {
+  // 1. Volcano Border Goblins (x: 19200 - 19950)
+  if (!goblinSquad.active) {
+    if (goblinSquad.timer > 0) {
+      goblinSquad.timer--;
+    } else if (Math.abs(player.x - 19550) < 900) {
+      goblinSquad.active = true;
+      goblinSquad.fleeing = false;
+      goblinSquad.dead = 0;
+      for (let i = 0; i < 20; i++) {
+        raiders.push({
+          x: 19250 + (i % 10) * 65 + Math.random() * 20,
+          y: 268 + (i % 5) * 14,
+          hp: 5, maxHp: 5, frame: i % 8, timer: 0, atkTimer: 0,
+          isAttacking: false, isGoblin: true, squad: "goblin"
+        });
+      }
+    }
+  } else {
+    const alive = raiders.filter(r => r.squad === "goblin");
+    if (alive.length === 0) {
+      goblinSquad.active = false;
+      goblinSquad.fleeing = false;
+      goblinSquad.timer = 1200; // 20 seconds at 60fps
+    }
+  }
+
+  // 2. Mountain Neanderthals (x: 4500 - 7500)
+  if (!neanSquad.active) {
+    if (neanSquad.timer > 0) {
+      neanSquad.timer--;
+    } else if (player.x > 4200 && player.x < 7800) {
+      neanSquad.active = true;
+      neanSquad.fleeing = false;
+      neanSquad.dead = 0;
+      const count = neanSquad.nextCount;
+      for (let i = 0; i < count; i++) {
+        raiders.push({
+          x: 5200 + (i % 5) * 140 + Math.random() * 30,
+          y: 270 + (i % 4) * 15,
+          hp: 7, maxHp: 7, frame: i % 8, timer: 0, atkTimer: 0,
+          isAttacking: false, isGoblin: false, squad: "nean"
+        });
+      }
+    }
+  } else {
+    const alive = raiders.filter(r => r.squad === "nean");
+    if (alive.length === 0) {
+      neanSquad.active = false;
+      neanSquad.fleeing = false;
+      neanSquad.nextCount = 10; // Next wave spawns 10!
+      neanSquad.timer = 600;    // 10 seconds at 60fps
+    }
+  }
+}
+
+let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
 
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem("ancientRPG_v22") || "{}") || {}; } catch(e){ saved = {}; }
@@ -721,7 +783,7 @@
     if(!Number.isFinite(player.x)) player.x = 9600;
     if(!Number.isFinite(player.y)) player.y = 310;
     player.x = Math.max(60, Math.min(WORLD_W - 60, player.x));
-    player.y = Math.max(yMin, Math.min(yMax, player.y));
+    player.y = Math.max(262, Math.min(yMax, player.y));
 
     if(inCave){
       player.x = Math.max(80, Math.min(720, player.x));
@@ -737,40 +799,62 @@
     fillPosts();
 
     // ── Raiders AI (single correct loop) ──────────────────────────────
-    for(let i = raiders.length - 1; i >= 0; i--){
-      const r = raiders[i];
-      if(r.hp <= 0){
-        res.obs += 1; res.bone += 1; res.meat += 2; raiders.splice(i, 1);
-        if(r.post){ r.post.foe = null; r.post.wait = 3600; }
-        if(raidActive && !raiders.some(o => !o.post)){ raidActive = false; playSFX("levelup"); }
-        saveProgress(); updateHud(); continue;
+    updateTerritorySquads();
+  for(let i = raiders.length - 1; i >= 0; i--){
+    const r = raiders[i];
+    if(r.hp <= 0){
+      res.obs += 1; res.bone += 1; res.meat += 2;
+      if (r.squad === "goblin") {
+        goblinSquad.dead++;
+        if (goblinSquad.dead >= 10) goblinSquad.fleeing = true;
+      } else if (r.squad === "nean") {
+        neanSquad.dead++;
+        if (neanSquad.dead >= 6) neanSquad.fleeing = true;
       }
-      if(r.atkTimer > 0) r.atkTimer--;
-      const toPlayer = Math.hypot(player.x - r.x, player.y - r.y);
-      const hunting = !inCave && (r.post ? (toPlayer < 300 || (r.hp < r.maxHp && toPlayer < 600)) && Math.abs(r.x - r.post.x) < 700 : toPlayer < 400);
-      let targetX, targetY, speed = 2.5;
-      if(hunting){ targetX = player.x; targetY = player.y; }
-      else if(r.post){
-        if(r.x > r.post.x + 90) r.dir = -1; else if(r.x < r.post.x - 90) r.dir = 1;
-        targetX = r.x + r.dir * 60; targetY = 308; speed = 1;
-      } else { targetX = 9560; targetY = 300; }
-      const d = Math.hypot(targetX - r.x, targetY - r.y);
-      r.facingLeft = targetX < r.x;
-      if(d > 48){
-        r.isAttacking = false;
-        r.x += (targetX - r.x) / d * speed; r.y += (targetY - r.y) / d * speed * 0.65;
-      } else {
-        r.isAttacking = true;
-        if(r.atkTimer === 0){
-          r.atkTimer = 50; playSFX("hit");
-          if(hunting && d < 55){ hp = Math.max(0, hp - 10); updateHud(); if(hp <= 0){ gameOver = true; clearToggle(); } }
-          else if(!hunting && tribePop > 1 && Math.random() < 0.12){ tribePop--; updateHud(); }
-        }
-      }
-      if(++r.timer >= 5){ r.frame = (r.frame + 1) % 8; r.timer = 0; }
+      raiders.splice(i, 1);
+      if(r.post){ r.post.foe = null; r.post.wait = 3600; }
+      if(raidActive && !raiders.some(o => !o.post && !o.squad)){ raidActive = false; playSFX("levelup"); }
+      saveProgress(); updateHud(); continue;
     }
 
-    updateComps();
+    if ((r.squad === "goblin" && goblinSquad.fleeing) || (r.squad === "nean" && neanSquad.fleeing)) {
+      const fleeDir = r.squad === "goblin" ? 1 : -1;
+      r.x += fleeDir * 5.5;
+      r.facingLeft = fleeDir < 0;
+      r.isAttacking = false;
+      if (++r.timer >= 4) { r.frame = (r.frame + 1) % 8; r.timer = 0; }
+      if (Math.abs(r.x - player.x) > 950) raiders.splice(i, 1);
+      continue;
+    }
+
+    if(r.atkTimer > 0) r.atkTimer--;
+    const toPlayer = Math.hypot(player.x - r.x, player.y - r.y);
+    const isSquadAggro = (r.squad === "goblin" && Math.abs(player.x - 19550) < 1100) || (r.squad === "nean" && toPlayer < 750);
+    const hunting = !inCave && (isSquadAggro || (r.post ? (toPlayer < 300 || (r.hp < r.maxHp && toPlayer < 600)) && Math.abs(r.x - r.post.x) < 700 : toPlayer < 400));
+    let targetX, targetY, speed = r.squad === "goblin" ? 3.4 : 2.8;
+    if(hunting){ targetX = player.x; targetY = player.y; }
+    else if(r.post){
+      if(r.x > r.post.x + 90) r.dir = -1; else if(r.x < r.post.x - 90) r.dir = 1;
+      targetX = r.x + r.dir * 60; targetY = 308; speed = 1;
+    } else if (r.squad) {
+      targetX = r.x; targetY = r.y; speed = 0;
+    } else { targetX = 9560; targetY = 300; }
+    const d = Math.hypot(targetX - r.x, targetY - r.y);
+    r.facingLeft = targetX < r.x;
+    if(speed > 0 && d > 48){
+      r.isAttacking = false;
+      r.x += (targetX - r.x) / d * speed; r.y += (targetY - r.y) / d * speed * 0.65;
+    } else if (speed > 0) {
+      r.isAttacking = true;
+      if(r.atkTimer === 0){
+        r.atkTimer = 50; playSFX("hit");
+        if(hunting && d < 55){ hp = Math.max(0, hp - 10); updateHud(); if(hp <= 0){ gameOver = true; clearToggle(); } }
+        else if(!hunting && !r.squad && tribePop > 1 && Math.random() < 0.12){ tribePop--; updateHud(); }
+      }
+    }
+    if(++r.timer >= 5){ r.frame = (r.frame + 1) % 8; r.timer = 0; }
+  }
+  updateComps();
 
     if(hasWolf){
       if(wolf.atkTimer > 0) wolf.atkTimer--;
