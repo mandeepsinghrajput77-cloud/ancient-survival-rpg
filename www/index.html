@@ -739,22 +739,37 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   }
 
   // 3-second countdown rewarded-ad overlay (Capacitor AdMob Rewarded Video hooks here)
-  function showAdOverlay(wKey, onDone){
-    const modal = document.getElementById("adModal");
-    const title = document.getElementById("adTitle");
-    const count = document.getElementById("adCount");
-    const panel = document.getElementById("craftPanel");
-    if(panel) panel.style.display = "none";
-    title.innerText = "📺 Rewarded Ad — " + wSpecs[wKey].label;
-    modal.style.display = "flex";
-    let sec = 3; count.innerText = sec;
-    const t = setInterval(() => {
-      sec--; count.innerText = sec;
-      if(sec <= 0){
-        clearInterval(t);
-        modal.style.display = "none";
-        if(onDone) onDone(wKey);
-      }
+  async function showAdOverlay(wKey, onDone){
+  const modal = document.getElementById("adModal");
+  const title = document.getElementById("adTitle");
+  const count = document.getElementById("adCount");
+  const note = document.getElementById("adNote");
+  const panel = document.getElementById("craftPanel");
+  if(panel) panel.style.display = "none";
+  title.innerText = "Loading Ad — " + wSpecs[wKey].label;
+  count.innerText = "...";
+  if(note) note.innerText = "Please wait...";
+  modal.style.display = "flex";
+
+  const AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+  if(AdMob){
+    try {
+      await AdMob.initialize({ initializeForTesting: false });
+      await AdMob.prepareRewardVideoAd({
+        adId: "ca-app-pub-3740305477949376/5807433121",
+        isTesting: false
+      });
+      const reward = await AdMob.showRewardVideoAd();
+      modal.style.display = "none";
+      if(reward && onDone) onDone(wKey);
+      return;
+    } catch(e) {
+      console.error("AdMob Error:", e);
+    }
+  }
+  modal.style.display = "none";
+  if(onDone) onDone(wKey);
+}
     }, 1000);
   }
 
