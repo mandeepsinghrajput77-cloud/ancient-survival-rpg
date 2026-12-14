@@ -146,7 +146,7 @@
   /* ── AdMob Rewarded Video ──────────────────────────────────────────── */
   const REWARD_AD_UNIT = "ca-app-pub-3740305477949376/5807433121";   // your live rewarded ad unit ID
   const TEST_REWARD_AD_UNIT = "ca-app-pub-3940256099942544/5224354917"; // Google official test rewarded ad unit
-  const USE_TEST_ADS = true;          // true during development -> test ads always serve
+  const USE_TEST_ADS = false;          // true during development -> test ads always serve
                                       // set false for release (publish the app or register test devices for live ads)
   const AD_UNIT = USE_TEST_ADS ? TEST_REWARD_AD_UNIT : REWARD_AD_UNIT;
   let admobReady = false, pendingRewardKey = null;
@@ -705,9 +705,9 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   const PROP_GROUND_Y = 300;
   const wSpecs = {
     tank: { label: "🛡️ War Tank", sec: 20, dmg: 140 },
-    bow:  { label: "🏹 Bow & Arrow", sec: 30, dmg: 65 },
-    spike:{ label: "🏏 Spike Club", sec: 40, dmg: 50 },
-    axe:  { label: "🪓 Stone Axe", sec: 50, dmg: 40 }
+    bow:  { label: "🏹 Bow & Arrow", sec: 30, dmg: 80 },
+    spike:{ label: "🏏 Spike Club", sec: 40, dmg: 65 },
+    axe:  { label: "🪓 Stone Axe", sec: 50, dmg: 55 }
   };
 
   function showGameMsg(msg){
@@ -896,10 +896,10 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   // drawFull: 8-frame 4×2 sprite sheets (Tree, Grass, Tank, Rhino, Megalania,
   // Cheetah, Axe, Bowarrow, Spike) crop ONE animated frame drawn at full size
   // (w, h). Single-frame art (Hut, Tent, Braket) draws the whole image.
-  function drawFull(im, x, y, w, h, flip) {
+  function drawFull(im, x, y, w, h, flip, isSingle) {
     if (!im || !im.width) return;
     ctx.save();
-    if (im.width > im.height) {
+    if (!isSingle && im.width > im.height) {
       const fi = Math.floor(Date.now() / 110) % 8;
       const fw = im.width / 4, fh = im.height / 2;
       const col = fi % 4, row = Math.floor(fi / 4);
@@ -1407,8 +1407,8 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     } else if(type === "structure"){
       const sc = getZScale(e.y), dw = e.type === "braket" ? 96 * sc : 104 * sc, dh = e.type === "braket" ? 64 * sc : 96 * sc;
       shadow(sx, e.y, 24 * sc, 8 * sc, 0.3, null);
-      drawFull(images[e.type], sx - dw / 2, e.y - dh, dw, dh, false);
-      label(e.type === "braket" ? "🚧" : (e.type === "tent" ? "⛺" : "🏠"), sx, e.y - dh - 2, "#fde68a", F9);
+      drawFull(images[e.type], sx - dw / 2, e.y - dh, dw, dh, false, true);
+      // structure emoji label removed
     } else if(type === "beast"){
       const sc = getZScale(e.y) * (e.type === "rhino" ? 1.5 : (e.type === "megalania" ? 1.35 : 0.9));
       const dw = e.type === "rhino" ? 130 * sc : (e.type === "megalania" ? 110 * sc : 80 * sc);
