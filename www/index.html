@@ -144,22 +144,37 @@
   }
 
   /* ── AdMob Rewarded Video ──────────────────────────────────────────── */
-  const REWARD_AD_UNIT = "ca-app-pub-3740305477949376/5807433121";
+  const REWARD_AD_UNIT = "ca-app-pub-3740305477949376/5807433121";   // your live rewarded ad unit ID
+  const TEST_REWARD_AD_UNIT = "ca-app-pub-3940256099942544/5224354917"; // Google official test rewarded ad unit
+  const USE_TEST_ADS = true;          // true during development -> test ads always serve
+                                      // set false for release (publish the app or register test devices for live ads)
+  const AD_UNIT = USE_TEST_ADS ? TEST_REWARD_AD_UNIT : REWARD_AD_UNIT;
   let admobReady = false, pendingRewardKey = null;
   function initAdMob(){
     if(!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob)) return;
     const admob = Capacitor.Plugins.AdMob;
-    admob.initialize().catch(() => {});
-    admobReady = true;
-    const grantPending = () => { if(pendingRewardKey){ grantTimedWeapon(pendingRewardKey); pendingRewardKey = null; } };
+    admob.initialize({ initializeForTesting: USE_TEST_ADS }).then(() => {
+      admobReady = true;
+    }).catch(() => {
+      admobReady = false;
+      console.warn("AdMob initialize failed — live ads require a published app or a registered test device.");
+    });
+    const grantPending = () => {
+      document.getElementById("adModal").style.display = "none";
+      if(pendingRewardKey){ grantTimedWeapon(pendingRewardKey); pendingRewardKey = null; }
+    };
     const failPending = (msg) => {
+      document.getElementById("adModal").style.display = "none";
       if(pendingRewardKey === null) return;
       const key = pendingRewardKey; pendingRewardKey = null;
-      showGameMsg("Ad unavailable (" + msg + ") — free 3s preview.");
+      showGameMsg("Ad unavailable (" + msg + ") — free preview.");
       showAdOverlay(key, grantTimedWeapon);
     };
     admob.addListener("onRewardedVideoAdReward", grantPending);       // ad completed → grant weapon
-    admob.addListener("onRewardedVideoAdDismissed", () => { pendingRewardKey = null; }); // skipped → no grant
+    admob.addListener("onRewardedVideoAdDismissed", () => {
+      document.getElementById("adModal").style.display = "none";
+      pendingRewardKey = null;
+    }); // skipped/closed → no grant
     admob.addListener("onRewardedVideoAdFailedToLoad", (e) => failPending(e && e.message ? e.message : "load"));
     admob.addListener("onRewardedVideoAdFailedToShow", (e) => failPending(e && e.message ? e.message : "show"));
   }
@@ -751,21 +766,25 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   if(note) note.innerText = "Please wait...";
   modal.style.display = "flex";
 
+  // Mark this weapon as the pending reward so the onRewardedVideoAdReward
+  // listener grants it only when the user actually completes the ad.
+  pendingRewardKey = wKey;
+
   const AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
   if(AdMob){
     try {
-      await AdMob.initialize({ initializeForTesting: false });
+      await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
       await AdMob.prepareRewardVideoAd({
-        adId: "ca-app-pub-3740305477949376/5807433121",
-        isTesting: false
+        adId: AD_UNIT,
+        isTesting: USE_TEST_ADS
       });
-      const reward = await AdMob.showRewardVideoAd();
-      modal.style.display = "none";
-      if(reward && onDone) onDone(wKey);
-      return;
+      await AdMob.showRewardVideoAd();
+      return; // reward granted by the listener when the ad completes
     } catch(e) {
-      console.error("AdMob Error:", e);
+      showGameMsg("Ad unavailable — free preview.");
     }
+  } else {
+    showGameMsg("AdMob not available — free preview.");
   }
   modal.style.display = "none";
   if(onDone) onDone(wKey);
@@ -786,7 +805,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       pendingRewardKey = wKey;
       showGameMsg("📺 Loading rewarded video...");
       const admob = Capacitor.Plugins.AdMob;
-      admob.prepareRewardVideoAd({ adId: REWARD_AD_UNIT, isTesting: false })
+      admob.prepareRewardVideoAd({ adId: AD_UNIT, isTesting: USE_TEST_ADS })
         .then(() => admob.showRewardVideoAd())
         .catch((e) => {
           const msg = e && e.message ? e.message : String(e);
