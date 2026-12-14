@@ -1,20 +1,37 @@
-name: Build Android APK
-on: [push]
+name: Build Signed Release APK
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
-      - name: Grant execute permission
-        run: chmod +x android/gradlew
-      - name: Build Debug APK
-        run: cd android && ./gradlew assembleDebug
-      - name: Upload APK
+      - name: Install dependencies & sync Capacitor
+        run: |
+          npm install
+          npx cap sync android
+      - name: Build Signed Release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+      - name: Sign APK with apksigner
+        run: |
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          $BUILD_TOOLS/zipalign -v -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk android/app/build/outputs/apk/release/app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks android/app/release-key.jks --ks-pass pass:ancient123 --key-pass pass:ancient123 --out AncientSurvivalRPG-Release.apk android/app/build/outputs/apk/release/app-aligned.apk
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ancient-Survival-RPG
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: AncientSurvivalRPG-Signed-Release
+          path: AncientSurvivalRPG-Release.apk

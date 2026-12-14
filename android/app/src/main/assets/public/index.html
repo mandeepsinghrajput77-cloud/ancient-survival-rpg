@@ -3,29 +3,26 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Ancient Survival RPG v2.2 — Living World</title>
+<title>Ancient Survival RPG</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: sans-serif; color: #fff; user-select: none; }
   canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
-  #startScreen { position: fixed; inset: 0; background: radial-gradient(circle, rgba(25,20,15,0.8) 0%, rgba(8,10,14,0.97) 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; text-align: center; padding: 20px; }
-  #startScreen h1 { font-size: 34px; color: #fbbf24; text-shadow: 0 3px 14px rgba(245,158,11,0.7); margin-bottom: 8px; letter-spacing: 1px; }
-  #startScreen p { color: #d1d5db; font-size: 14px; margin-bottom: 18px; line-height: 1.5; }
-  #startStats { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.2); padding: 10px 20px; border-radius: 10px; margin-bottom: 22px; font-size: 14px; font-weight: bold; color: #fde68a; display:inline-block;}
-  #btnPlay { padding: 16px 42px; font-size: 19px; background: linear-gradient(135deg, #d97706, #b45309); border: 2px solid #fef08a; border-radius: 12px; color: #fff; font-weight: bold; cursor: pointer; box-shadow: 0 4px 16px rgba(217,119,6,0.55); }
-  #btnPlay:active { transform: scale(0.96); }
+  #startScreen { position: fixed; inset: 0; background: radial-gradient(circle, rgba(25,20,15,0.92) 0%, rgba(8,10,14,0.98) 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; text-align: center; padding: 20px; }
+  #startScreen h1 { font-size: 30px; color: #fbbf24; text-shadow: 0 3px 14px rgba(245,158,11,0.7); }
+  #startScreen p { color: #d1d5db; font-size: 13px; margin: 8px 0 14px; }
+  #startStats { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 10px; margin-bottom: 14px; font-size: 13px; font-weight: bold; color: #fde68a; }
+  #btnPlay { padding: 14px 36px; font-size: 18px; font-weight: bold; background: linear-gradient(135deg, #d97706, #b45309); border: 2px solid #fef08a; border-radius: 12px; color: #fff; cursor: pointer; }
   #hud { position: fixed; top: 7px; left: 8px; right: 170px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; background: rgba(15, 19, 26, 0.88); padding: 4px 8px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.18); font-size: 10.5px; font-weight: bold; z-index: 12; pointer-events: none; }
   #resBar { position: fixed; top: 40px; left: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: rgba(20, 15, 10, 0.88); padding: 3px 8px; border-radius: 9px; border: 1px solid rgba(251,191,36,0.3); font-size: 10px; font-weight: bold; z-index: 12; pointer-events: none; color: #fde68a; }
   #missionBox { position: fixed; top: 74px; left: 8px; background: rgba(180, 83, 9, 0.9); padding: 3px 9px; border-radius: 8px; border: 1px solid #fbbf24; font-size: 10.5px; font-weight: bold; z-index: 12; pointer-events: none; }
-  #fireAlert { position: fixed; top: 102px; left: 8px; background: rgba(220, 38, 38, 0.94); padding: 4px 11px; border-radius: 8px; border: 1px solid #fef08a; font-size: 11px; font-weight: bold; z-index: 14; pointer-events: none; display: none; animation: pulse 0.8s infinite alternate; }
-  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+  #fireAlert { position: fixed; top: 102px; left: 8px; background: rgba(220, 38, 38, 0.94); padding: 4px 11px; border-radius: 8px; border: 1px solid #fef08a; font-size: 11px; font-weight: bold; z-index: 14; pointer-events: none; display: none; }
   #topTools { position: fixed; top: 48px; right: 10px; display: flex; gap: 5px; z-index: 15; }
   #joyZone { position: fixed; bottom: 15px; left: 16px; width: 108px; height: 108px; background: rgba(255,255,255,0.13); border: 2px solid rgba(255,255,255,0.32); border-radius: 50%; touch-action: none; z-index: 16; }
-  #joyStick { width: 46px; height: 46px; background: rgba(217, 119, 6, 0.92); border-radius: 50%; position: absolute; top: 31px; left: 31px; box-shadow: 0 0 14px rgba(0,0,0,0.75); pointer-events: none; }
+  #joyStick { width: 46px; height: 46px; background: rgba(217,119,6,0.92); border-radius: 50%; position: absolute; top: 31px; left: 31px; pointer-events: none; }
   #actionPad { position: fixed; bottom: 13px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 16; }
   .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  button { padding: 8px 10px; font-size: 11px; font-weight: bold; border: 1px solid rgba(255,255,255,0.28); border-radius: 9px; background: rgba(217, 119, 6, 0.9); color: white; cursor: pointer; touch-action: manipulation; }
-  button:active { transform: scale(0.94); }
+  button { padding: 8px 10px; font-size: 11px; font-weight: bold; border: 1px solid rgba(255,255,255,0.28); border-radius: 9px; background: rgba(217, 119, 6, 0.9); color: white; cursor: pointer; }
   .btn-red { background: rgba(220, 38, 38, 0.9); }
   .btn-blue { background: rgba(37, 99, 235, 0.9); }
   .btn-green { background: rgba(5, 150, 105, 0.9); }
@@ -33,18 +30,18 @@
   .btn-teal { background: rgba(13, 148, 136, 0.92); }
   .btn-amber { background: rgba(217, 119, 6, 0.96); }
   .btn-dark { background: rgba(31, 41, 55, 0.9); padding: 6px 8px; font-size: 11px; }
-  .btn-active { background: #f59e0b !important; border: 2px solid #fff; }
-  #craftPanel { position: fixed; bottom: 100px; right: 13px; background: rgba(15, 20, 28, 0.96); border: 1.5px solid #fbbf24; border-radius: 13px; padding: 9px; display: none; flex-direction: column; gap: 7px; z-index: 26; box-shadow: 0 5px 24px rgba(0,0,0,0.9); }
+  #craftPanel { position: fixed; bottom: 100px; right: 13px; background: rgba(15, 20, 28, 0.96); border: 1.5px solid #fbbf24; border-radius: 13px; padding: 9px; display: none; flex-direction: column; gap: 7px; z-index: 26; }
 </style>
 </head>
 <body>
-  <div id="startScreen">
-    <h1>🔥 ANCIENT SURVIVAL RPG</h1>
-    <p>Lead your tribe across a living 24,000px world. Hunt, craft, keep the fire burning, and survive the wild.</p>
-    <div id="startStats">Loading tribe...</div>
-    <button id="btnPlay">▶ PLAY GAME</button>
-  </div>
-  <div id="hud">
+<div id="startScreen">
+  <img src="Logo.png" style="width:130px;margin-bottom:8px;border-radius:16px;">
+  <h1>🔥 ANCIENT SURVIVAL RPG</h1>
+  <p>Keep the Fire Alive • Lead Your Tribe • Hunt & Craft</p>
+  <div id="startStats">Loading Saved Tribe...</div><br>
+  <button id="btnPlay">▶ PLAY GAME</button>
+</div>
+<div id="hud">
     <span>⭐ Lv.<span id="lvlVal">1</span></span>
     <span>👥 Tribe:<span id="popVal">5</span><span id="feverTag" style="color:#f87171;"></span></span>
     <span>❤️ <span id="hpVal">100</span>/<span id="maxHpVal">100</span></span>
@@ -86,7 +83,18 @@
     <div class="row">
       <button class="btn-teal" id="btnHut">🏠 Fort (10🪵 15🪨)</button>
       <button class="btn-purple" id="btnUpgrade">🔥 Spear (2🪵 3🪨)</button>
-      <button class="btn-blue" id="btnCave">🚪 Enter Cave</button>
+      <button class="btn-blue" id="btnCave">🚪 Enter Cave</button></div>
+  <div class="row">
+    <button class="btn-amber" onclick="triggerAdWeapon('tank')">🛡️ Tank (20s)</button>
+    <button class="btn-amber" onclick="triggerAdWeapon('bow')">🏹 Bow (30s)</button>
+    <button class="btn-amber" onclick="triggerAdWeapon('spike')">🏏 Spike (40s)</button>
+    <button class="btn-amber" onclick="triggerAdWeapon('axe')">🪓 Axe (50s)</button>
+  </div>
+  <div class="row">
+    <button class="btn-green" onclick="tryBuildStructure('hut')">🛖 Hut (40)</button>
+    <button class="btn-green" onclick="tryBuildStructure('tent')">⛺ Tent (40)</button>
+    <button class="btn-green" onclick="tryBuildStructure('braket')">🚧 Braket (40)</button>
+    <button class="btn-blue" onclick="tryCatchFish()">🎣 Fish</button>
     </div>
   </div>
   <div id="actionPad">
@@ -101,6 +109,12 @@
       <button class="btn-red" id="btnThrow">🗡️ Throw</button>
     </div>
   </div>
+<div id="inGameToast" style="position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:9600;background:rgba(15,12,10,0.92);color:#fde68a;border:1.5px solid #f59e0b;border-radius:10px;padding:6px 14px;font-size:12px;font-weight:bold;display:none;"></div>
+<div id="adModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:10000;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;">
+  <div id="adTitle" style="font-size:17px;font-weight:bold;margin-bottom:10px;color:#fbbf24;">📺 Rewarded Ad</div>
+  <p id="adCount" style="font-size:44px;font-weight:bold;color:#34d399;margin-bottom:12px;">3</p>
+  <p id="adNote" style="font-size:12px;color:#d1d5db;max-width:260px;">(Capacitor AdMob Rewarded Video hooks here)</p>
+</div>
 <script>
 'use strict';
 (() => {
@@ -129,6 +143,28 @@
     else if(type === "thunder"){ const bufSize=audioCtx.sampleRate*0.9, buf=audioCtx.createBuffer(1,bufSize,audioCtx.sampleRate), data=buf.getChannelData(0); for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1)*Math.exp(-i/(audioCtx.sampleRate*0.3)); const noise=audioCtx.createBufferSource(); noise.buffer=buf; const filter=audioCtx.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=180; noise.connect(filter); filter.connect(gain); gain.gain.setValueAtTime(0.6,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.9); noise.start(now); }
   }
 
+  /* ── AdMob Rewarded Video ──────────────────────────────────────────── */
+  const REWARD_AD_UNIT = "ca-app-pub-3740305477949376/5807433121";
+  let admobReady = false, pendingRewardKey = null;
+  function initAdMob(){
+    if(!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob)) return;
+    const admob = Capacitor.Plugins.AdMob;
+    admob.initialize().catch(() => {});
+    admobReady = true;
+    const grantPending = () => { if(pendingRewardKey){ grantTimedWeapon(pendingRewardKey); pendingRewardKey = null; } };
+    const failPending = (msg) => {
+      if(pendingRewardKey === null) return;
+      const key = pendingRewardKey; pendingRewardKey = null;
+      showGameMsg("Ad unavailable (" + msg + ") — free 3s preview.");
+      showAdOverlay(key, grantTimedWeapon);
+    };
+    admob.addListener("onRewardedVideoAdReward", grantPending);       // ad completed → grant weapon
+    admob.addListener("onRewardedVideoAdDismissed", () => { pendingRewardKey = null; }); // skipped → no grant
+    admob.addListener("onRewardedVideoAdFailedToLoad", (e) => failPending(e && e.message ? e.message : "load"));
+    admob.addListener("onRewardedVideoAdFailedToShow", (e) => failPending(e && e.message ? e.message : "show"));
+  }
+  initAdMob(); // app startup, only effective inside Capacitor
+
   /* ── Assets (only files that actually exist) ─────────────────────────── */
   const bgImages = {};
   const images = {};
@@ -144,7 +180,11 @@
     cook: "Cookinggirl.png", kids: "Childplay.png", goblin: "Goblin.png",
     jamAtk: "Jamawantaatack.png", jamMed: "Jamawantmeditation.png", jamSearch: "Jamawantsearching.png",
     neanAtk: "Neanattack.png", vanarAtk: "Vanarattack.png", vanarClimb: "Vanarclimbing.png",
-    vanarEat: "Vanareating.png", vanarMed: "Vanarmeditation.png"
+    vanarEat: "Vanareating.png", vanarMed: "Vanarmeditation.png",
+    tank: "Tank.png",
+    charSpike: "CharSpike.png", charBow: "CharBow.png", charAxe: "CharAxe.png",
+    rhino: "Rhino.png", megalania: "Megalonia.png", cheetah: "Cheetah.png",
+    tree: "Tree.png", grass: "Grass.png", hut: "Hut.png", tent: "Tent.png", braket: "Braket.png"
   };
   function makeTransparent(img){
     // file:// pages (opened from /sdcard) block pixel reads, so keep the original image there
@@ -387,9 +427,10 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     });
   }
   function nearestFoe(){
-    let best = null, bd = 380;
+    let best = null, bd = 520;
     for(const r of raiders){ const d = Math.hypot(r.x - player.x, r.y - player.y); if(r.hp > 0 && d < bd){ bd = d; best = r; } }
     for(const a of animals){ if(a.type === "Deer" || a.hp <= 0) continue; const d = Math.hypot(a.x - player.x, a.y - player.y); if(d < bd){ bd = d; best = a; } }
+    for(const b of beasts){ if(b.hp <= 0) continue; const d = Math.hypot(b.wx - player.x, b.y - player.y); if(d < bd){ bd = d; b.x = b.wx; best = b; } }
     return best;
   }
   function updateComps(){
@@ -403,7 +444,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       const tx = foe ? foe.x + (i ? 34 : -34) : player.x + side * c.gap;
       const ty = foe ? foe.y : player.y + (i ? -10 : 10);
       const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy);
-      const reach = foe ? (foe.isBoss ? 70 : 30) : 14;
+      const reach = foe ? (foe.isBoss ? 70 : (foe.wx != null ? 62 : 30)) : 14;
       let pose;
       if(d > reach){
         const sp = Math.min(d, 7.6);
@@ -414,8 +455,9 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
         c.flip = foe.x < c.x;
         pose = isVanar ? "vanarAtk" : "jamAtk";
         if(c.atkTimer === 0){
-          foe.hp -= c.dmg; c.atkTimer = c.cool; playSFX("hit");
-          if(foe.type){ foe.hurtTimer = 10; foe.angryAtPlayer = true; foe.aiState = "chase"; }
+          if(foe.wx != null){ applyBeastDmg(foe, c.dmg); } // prehistoric beast: armor-aware damage
+          else { foe.hp -= c.dmg; if(foe.type){ foe.hurtTimer = 10; foe.angryAtPlayer = true; foe.aiState = "chase"; } }
+          c.atkTimer = c.cool; playSFX("hit");
         }
       } else { pose = isVanar ? "vanarMed" : "jamMed"; c.flip = !player.facingRight; }
       c.lift = isVanar && !foe ? player.zJump * 0.8 : 0;
@@ -531,6 +573,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     const ambMult = inCave ? 2 : 1;
     raiders.forEach(r => { if(Math.hypot(player.x - r.x, player.y - r.y) < 115){ playSFX("hit"); r.hp -= dmg * ambMult; } });
     animals.forEach(a => { if(!inCave && Math.hypot(player.x - a.x, player.y - a.y) < 110){ playSFX("hit"); a.hp -= dmg; a.hurtTimer = 10; a.angryAtPlayer = true; a.aiState = "chase"; } });
+    beasts.forEach(b => { if(Math.hypot(player.x - b.wx, player.y - PROP_GROUND_Y) < 100){ playSFX("hit"); applyBeastDmg(b, dmg); } });
   });
   bindBtn("btnThrow", () => {
     if(gameOver) return; clearToggle(); playSFX("throw"); player.state = "throw"; player.frame = 0; player.actionTimer = 22;
@@ -578,6 +621,14 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
 
   canvas.addEventListener("touchstart", () => { if(gameOver) resetGame(); });
   canvas.addEventListener("mousedown", () => { if(gameOver) resetGame(); });
+  canvas.addEventListener("pointerdown", (e) => {
+    if(activeW === "tank" && wSecLeft > 0 && !deployedTank){
+      const rct = canvas.getBoundingClientRect();
+      const clickX = (e.clientX - rct.left) * (canvas.width / rct.width);
+      deployedTank = { wx: camX + clickX, y: PROP_GROUND_Y, dir: player.facingRight ? 1 : -1 };
+      showGameMsg("🛡️ War Tank deployed on the ground!");
+    }
+  });
 
   /* ── Update ────────────────────────────────────────────────────────── */
   let spears = [];
@@ -620,13 +671,149 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   function resetGame(){
     if(tribePop <= 0) tribePop = 3;
     inCave = false; document.getElementById("btnCave").innerText = "🚪 Enter Cave"; huntersActiveTimer = 0;
+    activeW = null; wSecLeft = 0; weaponEndTime = 0; deployedTank = null;
     hp = maxHp; gameOver = false; fireBurnSec = 45; fireOutSec = 0;
     player.x = 9600; player.y = 310; player.zJump = 0; clearToggle(); player.state = "run";
     wolf.x = 9540; wolf.y = 318; spears = []; resetWorld(); initWorldAnimals(); updateHud();
+    const wEl = document.getElementById("wpnName"); if(wEl) wEl.innerText = weapons[weaponLvl].name;
   }
 
   function getZScale(y){ const t = (y - WALK_MIN_Y) / (WALK_MAX_Y - WALK_MIN_Y); return 0.72 + Math.max(0, Math.min(1, t)) * 0.42; }
   let campFrame = 0, campTimer = 0, camX = 0;
+
+  /* ── New: sky timing, timed weapons, beasts, world props, buildings ── */
+  let animTick = 0, skyTick = 0, tankFireTimer = 0;
+  let activeW = null, wSecLeft = 0, weaponEndTime = 0, oldWpnText = "Wood Spear";
+  let deployedTank = null, playerHidden = false;
+  const beasts = [];
+  const worldProps = [], worldStructures = [];
+  const PROP_GROUND_Y = 300;
+  const wSpecs = {
+    tank: { label: "🛡️ War Tank", sec: 20, dmg: 140 },
+    bow:  { label: "🏹 Bow & Arrow", sec: 30, dmg: 65 },
+    spike:{ label: "🏏 Spike Club", sec: 40, dmg: 50 },
+    axe:  { label: "🪓 Stone Axe", sec: 50, dmg: 40 }
+  };
+
+  function showGameMsg(msg){
+    const t = document.getElementById("inGameToast");
+    if(!t) return;
+    t.innerText = msg; t.style.display = "block";
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 2600);
+  }
+
+  function genWorldProps(){
+    worldProps.length = 0;
+    for(let wx = 200; wx < WORLD_W - 200; wx += 260){
+      if(isWaterWorldX(wx)) continue;
+      const z = zoneNameFor(wx), zi = z.toLowerCase();
+      const isMountain = zi.includes("mountain");
+      const isIce = zi.includes("ice");
+      const isVolcano = zi.includes("volcano");
+      let treeChance, grassChance, filter = "none";
+      if(isMountain){ treeChance = 0; grassChance = 0.9; filter = "saturate(0.75) brightness(0.95)"; }          // Mountain: grass only, 0 trees
+      else if(isIce){ treeChance = 0.15; grassChance = 0.30; filter = "hue-rotate(160deg) brightness(1.4) saturate(0.3)"; } // Ice: very few, icy blue/white
+      else if(isVolcano){ treeChance = 0.15; grassChance = 0.25; filter = "grayscale(1) brightness(0.3) sepia(1) hue-rotate(-40deg) saturate(6)"; } // Volcano: very few, burnt
+      else { treeChance = 0.65; grassChance = 1.0; filter = "none"; }                                             // Coast / Plain / River / Cave: lush
+      if(Math.random() < treeChance) worldProps.push({ type: "tree", wx, y: PROP_GROUND_Y, filter });
+      if(Math.random() < grassChance) worldProps.push({ type: "grass", wx: wx + 55, y: PROP_GROUND_Y, filter });
+    }
+  }
+
+  function spawnBeasts(){
+    beasts.push({ type: "rhino", wx: 12800, y: PROP_GROUND_Y, hp: 2400, maxHp: 2400, speed: 1.5, dir: -1, frame: 0, timer: 0, hurtTimer: 0, minDist: 60 });
+    beasts.push({ type: "megalania", wx: 7400, y: PROP_GROUND_Y, hp: 1500, maxHp: 1500, speed: 2.2, dir: -1, frame: 0, timer: 0, hurtTimer: 0, minDist: 40 });
+    [5600, 14200, 11800].forEach(bx => {
+      const cnt = Math.random() < 0.25 ? 1 : (3 + Math.floor(Math.random() * 2)); // packs of 3-4, occasionally alone
+      for(let i = 0; i < cnt; i++) beasts.push({ type: "cheetah", wx: bx + i * 45, y: PROP_GROUND_Y, hp: 260, maxHp: 260, speed: 4.2, dir: -1, frame: 0, timer: 0, hurtTimer: 0, minDist: 30 });
+    });
+  }
+
+  function applyBeastDmg(b, dmg){
+    let real = dmg;
+    if(b.type === "rhino") real = (activeW === "tank" || activeW === "bow" || deployedTank) ? dmg * 1.6 : 4; // heavy armor
+    b.hp -= Math.max(1, real | 0);
+    b.hurtTimer = 20;
+    b.angry = true;
+  }
+
+  // 3-second countdown rewarded-ad overlay (Capacitor AdMob Rewarded Video hooks here)
+  function showAdOverlay(wKey, onDone){
+    const modal = document.getElementById("adModal");
+    const title = document.getElementById("adTitle");
+    const count = document.getElementById("adCount");
+    const panel = document.getElementById("craftPanel");
+    if(panel) panel.style.display = "none";
+    title.innerText = "📺 Rewarded Ad — " + wSpecs[wKey].label;
+    modal.style.display = "flex";
+    let sec = 3; count.innerText = sec;
+    const t = setInterval(() => {
+      sec--; count.innerText = sec;
+      if(sec <= 0){
+        clearInterval(t);
+        modal.style.display = "none";
+        if(onDone) onDone(wKey);
+      }
+    }, 1000);
+  }
+
+  function grantTimedWeapon(key){
+    const wEl = document.getElementById("wpnName");
+    if(wEl && !activeW) oldWpnText = wEl.innerText;
+    activeW = key; weaponEndTime = Date.now() + wSpecs[key].sec * 1000; wSecLeft = wSpecs[key].sec;
+    deployedTank = null;
+    if(wEl) wEl.innerText = wSpecs[key].label + " (" + wSecLeft + "s)";
+    showGameMsg(key === "tank" ? "👆 Tap anywhere on the ground to deploy the War Tank!" : ("⚔️ " + wSpecs[key].label + " active for " + wSecLeft + "s!"));
+  }
+
+  function triggerAdWeapon(wKey){
+    if(!wSpecs[wKey]) return;
+    if(admobReady){
+      pendingRewardKey = wKey;
+      showGameMsg("📺 Loading rewarded video...");
+      const admob = Capacitor.Plugins.AdMob;
+      admob.prepareRewardVideoAd({ adId: REWARD_AD_UNIT, isTesting: false })
+        .then(() => admob.showRewardVideoAd())
+        .catch((e) => {
+          const msg = e && e.message ? e.message : String(e);
+          showGameMsg("Ad failed: " + msg + " — free preview.");
+          showAdOverlay(wKey, grantTimedWeapon);
+          pendingRewardKey = null;
+        });
+    } else {
+      showGameMsg("AdMob not available — free 3s preview.");
+      showAdOverlay(wKey, grantTimedWeapon);
+    }
+  }
+
+  function tryBuildStructure(type){
+    if(gameOver || inCave) return;
+    const slots = Math.floor(tribePop / 40); // 1 building slot per +40 tribe population
+    if(worldStructures.length >= slots){
+      showGameMsg("🏕️ Tribe " + tribePop + "/40 — earn 40 tribe members for one building slot.");
+      return;
+    }
+    let bestIdx = -1, bestDist = 1e9;
+    worldProps.forEach((p, idx) => { if(p.type === "tree"){ const d = Math.abs(p.wx - player.x); if(d < bestDist){ bestDist = d; bestIdx = idx; } } });
+    if(bestIdx === -1){ showGameMsg("🌲 No tree nearby to clear!"); return; }
+    worldProps.splice(bestIdx, 1); // permanently remove 1 nearest tree
+    worldStructures.push({ type, wx: player.x + (player.facingRight ? 70 : -70), y: PROP_GROUND_Y, wy: PROP_GROUND_Y });
+    showGameMsg("✅ " + type.toUpperCase() + " built! (1 tree cleared)");
+    saveProgress(); updateHud();
+  }
+
+  function tryCatchFish(){
+    const inWater = isWaterWorldX(player.x);
+    if(!inWater){ showGameMsg("🌊 Go to a River or Coast to fish!"); return; }
+    if(Math.random() < 0.75){
+      res.meat += 5; saveProgress(); updateHud();
+      showGameMsg("🐟 Fish caught and eaten! (+5 Meat)");
+    } else showGameMsg("🐟 Fish slipped away — try again!");
+  }
+
+  genWorldProps();
+  spawnBeasts();
 
   function makeCanvas(w, h){ const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
   // Shrink big sheets once at load: the phone GPU then samples far fewer pixels per frame
@@ -673,6 +860,25 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(215, 242, 255, 0.7)";
       ctx.beginPath(); ctx.ellipse(screenX + w / 2, water, w * (0.22 + p * 0.25), 3 + p * 4, 0, 0, Math.PI * 2); ctx.stroke();
     }
+  }
+  // drawFull: 8-frame 4×2 sprite sheets (Tree, Grass, Tank, Rhino, Megalania,
+  // Cheetah, Axe, Bowarrow, Spike) crop ONE animated frame drawn at full size
+  // (w, h). Single-frame art (Hut, Tent, Braket) draws the whole image.
+  function drawFull(im, x, y, w, h, flip) {
+    if (!im || !im.width) return;
+    ctx.save();
+    if (im.width > im.height) {
+      const fi = Math.floor(Date.now() / 110) % 8;
+      const fw = im.width / 4, fh = im.height / 2;
+      const col = fi % 4, row = Math.floor(fi / 4);
+      const sx = col * fw, sy = row * fh;
+      if (flip) { ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(im, sx, sy, fw, fh, 0, 0, w, h); }
+      else { ctx.drawImage(im, sx, sy, fw, fh, x, y, w, h); }
+    } else {
+      if (flip) { ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, im.width, im.height, 0, 0, w, h); }
+      else { ctx.drawImage(im, 0, 0, im.width, im.height, x, y, w, h); }
+    }
+    ctx.restore();
   }
   // Fixed water surface for a body standing at groundY (null on land)
   function waterFor(worldX, groundY, h){ return !inCave && isWaterWorldX(worldX) ? groundY - h * 0.4 : null; }
@@ -761,6 +967,19 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       if(sicknessTick >= 55 && tribePop > 1 && tribeSick < tribePop - 1){ sicknessTick = 0; if(Math.random() < 0.45) tribeSick++; }
       saveProgress(); updateHud();
     }
+    if(activeW && weaponEndTime > 0){
+      const now = Date.now();
+      if(now >= weaponEndTime){
+        activeW = null; deployedTank = null; weaponEndTime = 0; wSecLeft = 0;
+        const wEl = document.getElementById("wpnName");
+        if(wEl) wEl.innerText = oldWpnText;
+        showGameMsg("⏳ Timed weapon expired — back to " + oldWpnText + ".");
+      } else {
+        const wEl = document.getElementById("wpnName");
+        wSecLeft = Math.ceil((weaponEndTime - now) / 1000);
+        if(wEl) wEl.innerText = wSpecs[activeW].label + " (" + wSecLeft + "s)";
+      }
+    }
     if(huntersActiveTimer > 0) huntersActiveTimer--;
     if(fireBurnSec > 0 && Math.hypot(player.x - 9560, player.y - 285) < 110 && hp < maxHp){
       player.regenTimer++; if(player.regenTimer >= 110){ player.regenTimer = 0; hp = Math.min(maxHp, hp + 6); updateHud(); }
@@ -784,6 +1003,12 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     if(!Number.isFinite(player.y)) player.y = 310;
     player.x = Math.max(60, Math.min(WORLD_W - 60, player.x));
     player.y = Math.max(262, Math.min(yMax, player.y));
+
+    // Stealth: standing behind/overlapping a tree or grass hides the player from human raiders
+    playerHidden = false;
+    for(const p of worldProps){
+      if(Math.abs(player.x - p.wx) < 48 && Math.abs(player.y - PROP_GROUND_Y) < 48){ playerHidden = true; break; }
+    }
 
     if(inCave){
       player.x = Math.max(80, Math.min(720, player.x));
@@ -830,7 +1055,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     if(r.atkTimer > 0) r.atkTimer--;
     const toPlayer = Math.hypot(player.x - r.x, player.y - r.y);
     const isSquadAggro = (r.squad === "goblin" && Math.abs(player.x - 19550) < 1100) || (r.squad === "nean" && toPlayer < 750);
-    const hunting = !inCave && (isSquadAggro || (r.post ? (toPlayer < 300 || (r.hp < r.maxHp && toPlayer < 600)) && Math.abs(r.x - r.post.x) < 700 : toPlayer < 400));
+    const hunting = !inCave && !playerHidden && (isSquadAggro || (r.post ? (toPlayer < 300 || (r.hp < r.maxHp && toPlayer < 600)) && Math.abs(r.x - r.post.x) < 700 : toPlayer < 400));
     let targetX, targetY, speed = r.squad === "goblin" ? 3.4 : 2.8;
     if(hunting){ targetX = player.x; targetY = player.y; }
     else if(r.post){
@@ -848,6 +1073,10 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       r.isAttacking = true;
       if(r.atkTimer === 0){
         r.atkTimer = 50; playSFX("hit");
+        // HP drain rule: combat damage only when an enemy is in melee range
+        // (d < 55 ⟹ |x| < 65) and attacking on cooldown (atkTimer === 0).
+        // Fire burning does NOT by itself drain hp; only fire-out (line ~904)
+        // or melee combat may reduce hp.
         if(hunting && d < 55){ hp = Math.max(0, hp - 10); updateHud(); if(hp <= 0){ gameOver = true; clearToggle(); } }
         else if(!hunting && !r.squad && tribePop > 1 && Math.random() < 0.12){ tribePop--; updateHud(); }
       }
@@ -859,6 +1088,10 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     if(hasWolf){
       if(wolf.atkTimer > 0) wolf.atkTimer--;
       let nearestEnemy = animals.find(a => Math.hypot(a.x - player.x, a.y - player.y) < 210 && (a.angryAtPlayer || a.type === "Sibertooth"));
+      if(!nearestEnemy){
+        const bt = beasts.find(b => b.hp > 0 && Math.hypot(b.wx - player.x, b.y - player.y) < 300);
+        if(bt){ bt.x = bt.wx; nearestEnemy = bt; }
+      }
       let targetX = nearestEnemy ? nearestEnemy.x : (player.x - (player.facingRight ? 52 : -52));
       let targetY = nearestEnemy ? nearestEnemy.y : (player.y + 6);
       const wDist = Math.hypot(targetX - wolf.x, targetY - wolf.y);
@@ -869,7 +1102,9 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
         wolf.timer++; if(wolf.timer >= 5){ wolf.frame = (wolf.frame + 1) % 8; wolf.timer = 0; }
       } else wolf.frame = 0;
       if(nearestEnemy && Math.hypot(nearestEnemy.x - wolf.x, nearestEnemy.y - wolf.y) < 44 && wolf.atkTimer === 0){
-        nearestEnemy.hp -= 1; nearestEnemy.hurtTimer = 10; wolf.atkTimer = 50; playSFX("hit");
+        if(nearestEnemy.wx != null) applyBeastDmg(nearestEnemy, 1);
+        else { nearestEnemy.hp -= 1; nearestEnemy.hurtTimer = 10; }
+        wolf.atkTimer = 50; playSFX("hit");
       }
     }
 
@@ -880,8 +1115,13 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       let target = raiders.find(r => Math.abs(r.x - (following ? player.x : 9560)) < (following ? 460 : 340)) || null;
       if(!following && Math.abs(tm.x - 9560) > 900){ tm.x = tm.role === "guard" ? 9460 + idx * 70 : 9510 + (idx - 2) * 32; tm.y = tm.role === "guard" ? 280 : 318; }
       if(!target){
-        if(tm.role === "hunter" && huntersActiveTimer > 0) target = animals.find(a => Math.hypot(a.x - player.x, a.y - player.y) < 460);
-        else if(tm.role === "guard") target = animals.find(a => Math.abs(a.x - 9560) < 460);
+        if(tm.role === "hunter" && huntersActiveTimer > 0){
+          target = animals.find(a => Math.hypot(a.x - player.x, a.y - player.y) < 460);
+          if(!target){ const bt = beasts.find(b => b.hp > 0 && Math.hypot(b.wx - player.x, b.y - player.y) < 520); if(bt){ bt.x = bt.wx; target = bt; } }
+        } else if(tm.role === "guard"){
+          target = animals.find(a => Math.abs(a.x - 9560) < 460);
+          if(!target){ const bt = beasts.find(b => b.hp > 0 && Math.abs(b.wx - 9560) < 520); if(bt){ bt.x = bt.wx; target = bt; } }
+        }
       }
       const homeX = tm.role === "guard" ? (9460 + idx * 70) : (huntersActiveTimer > 0 ? (player.x - 35 - idx * 16) : (9510 + (idx - 2) * 32));
       const homeY = tm.role === "guard" ? 280 : (huntersActiveTimer > 0 ? (player.y + (idx % 2 === 0 ? -12 : 12)) : 318);
@@ -898,7 +1138,11 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       } else if(target){
         tm.isAttacking = true;
         tm.timer++; if(tm.timer >= 5){ tm.frame = (tm.frame + 1) % 8; tm.timer = 0; }
-        if(tm.atkTimer === 0){ target.hp -= 1; target.hurtTimer = 10; target.angryAtPlayer = true; tm.atkTimer = 38; playSFX("hit"); }
+        if(tm.atkTimer === 0){
+          if(target.wx != null) applyBeastDmg(target, 1);
+          else { target.hp -= 1; target.hurtTimer = 10; target.angryAtPlayer = true; }
+          tm.atkTimer = 38; playSFX("hit");
+        }
       } else { tm.isAttacking = false; tm.frame = 0; }
     });
 
@@ -924,6 +1168,11 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       if(!hit && !inCave){
         for(const a of animals){
           if(Math.hypot(s.x - a.x, s.y - (a.y - 35)) < (a.isBoss ? 68 : 48)){ playSFX("hit"); a.hp -= s.dmg; a.hurtTimer = 10; a.angryAtPlayer = true; a.aiState = "chase"; hit = true; break; }
+        }
+      }
+      if(!hit){
+        for(const b of beasts){
+          if(Math.hypot(s.x - b.wx, s.y - (PROP_GROUND_Y - 35)) < (b.type === "rhino" ? 76 : 56)){ playSFX("hit"); applyBeastDmg(b, s.dmg); hit = true; break; }
         }
       }
       if(hit || s.x < 0 || s.x > WORLD_W || s.y < 50 || s.y > 370) spears.splice(i, 1);
@@ -961,8 +1210,61 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       else if(a.timer >= 6){ a.frame = (a.frame + 1) % 8; a.timer = 0; }
       const hitDist = a.isBoss ? 64 : 46;
       if((a.type === "Sibertooth" || a.angryAtPlayer) && distToPlayer < hitDist && player.zJump < 25 && a.hurtTimer === 0){
+        // HP drain rule: animal damage only when within melee range (distToPlayer < hitDist < 65)
+        // and on cooldown (hurtTimer === 0). Fire burning does not drain hp by itself.
         hp = Math.max(0, hp - (a.isBoss ? 24 : 13)); a.hurtTimer = 40; playSFX("roar"); updateHud();
         if(hp <= 0){ gameOver = true; clearToggle(); player.frame = 0; }
+      }
+    }
+
+    // ── Prehistoric bosses & pack predators ──
+    for(let i = beasts.length - 1; i >= 0; i--){
+      const b = beasts[i];
+      if(b.hp <= 0){
+        const loot = b.type === "rhino" ? 40 : (b.type === "megalania" ? 20 : 6);
+        res.meat += loot;
+        if(b.type === "rhino" || b.type === "megalania") res.bone += 6;
+        showGameMsg("🍖 " + b.type.toUpperCase() + " defeated! (+Meat)");
+        saveProgress(); updateHud();
+        beasts.splice(i, 1);
+        continue;
+      }
+      if(b.hurtTimer > 0) b.hurtTimer--;
+      const dist = player.x - b.wx;
+      const aggro = b.type === "cheetah" ? 440 : (b.type === "rhino" ? 520 : 360);
+      // Camp safe zone: wild beasts cannot enter x = 8800..10400 and cannot
+      // drain player hp while the player stands at Camp (x = 9600, fire lit).
+      const atCamp = Math.abs(player.x - 9600) <= 800;
+      const campMin = 8600, campMax = 10600;
+      const keepOutCamp = (nx) => (nx > campMin && nx < campMax) ? (nx < 9600 ? campMin : campMax) : nx;
+      b.timer++; if(b.timer >= 5){ b.frame = (b.frame + 1) % 8; b.timer = 0; }
+      if(Math.abs(dist) < aggro){
+        b.angry = true;
+        b.dir = dist > 0 ? 1 : -1;
+        if(Math.abs(dist) > b.minDist) b.wx = keepOutCamp(b.wx + b.dir * b.speed);
+        if(!atCamp && Math.abs(dist) < 65 && player.zJump < 28 && b.hurtTimer === 0){
+          const bd = b.type === "rhino" ? 26 : (b.type === "megalania" ? 20 : 12);
+          hp = Math.max(0, hp - bd); b.hurtTimer = 90; playSFX("roar"); updateHud();
+          if(hp <= 0){ gameOver = true; clearToggle(); }
+        }
+      } else {
+        b.aiTimer = (b.aiTimer || 90) - 1;
+        if(b.aiTimer <= 0){ b.aiTimer = 100 + Math.random() * 120; b.dir = Math.random() < 0.5 ? 1 : -1; }
+        b.wx = keepOutCamp(b.wx + b.dir * (b.speed * 0.5));
+      }
+      b.wx = keepOutCamp(Math.max(60, Math.min(WORLD_W - 60, b.wx)));
+      b.wy = PROP_GROUND_Y;
+    }
+
+    // War Tank: heavy area fire while deployed on the ground
+    if(deployedTank){
+      tankFireTimer++;
+      if(tankFireTimer >= 60){
+        tankFireTimer = 0;
+        const rad = 320;
+        for(const b of beasts){ if(b.hp > 0 && Math.abs(b.wx - deployedTank.wx) < rad) applyBeastDmg(b, wSpecs.tank.dmg); }
+        for(const a of animals){ if(Math.abs(a.x - deployedTank.wx) < rad){ a.hp -= wSpecs.tank.dmg; a.hurtTimer = 20; a.angryAtPlayer = true; a.aiState = "chase"; } }
+        for(const r of raiders){ if(Math.abs(r.x - deployedTank.wx) < rad){ r.hp -= wSpecs.tank.dmg; r.hurtTimer = 20; } }
       }
     }
 
@@ -1024,7 +1326,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       else { ctx.fillStyle = "#374151"; ctx.beginPath(); ctx.ellipse(sx, 282, 22, 8, 0, 0, Math.PI * 2); ctx.fill(); label("🔥 OUT!", sx, 268, "#ef4444", F9); }
       return;
     }
-    const sx = e.x - camX;
+    const sx = (e.wx != null ? e.wx : e.x) - camX;
     if(type === "wolf"){
       const sc = getZScale(e.y) * 0.62, w = 115 * sc, h = 100 * sc, wl = waterFor(e.x, e.y, h);
       shadow(sx, e.y, 20 * sc, 7 * sc, 0.35, wl);
@@ -1047,7 +1349,8 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       shadow(sx, e.y, 26 * sc, 9 * sc, 0.4, wl);
       ctx.fillStyle = weaponLvl >= 4 ? "#ef4444" : "#f59e0b";
       ctx.beginPath(); ctx.arc(sx + Math.cos(e.aimAngle) * 45 * sc, py - 45 * sc, weaponLvl >= 4 ? 6 : 4, 0, Math.PI * 2); ctx.fill();
-      drawSheet8(images[e.state] || images.run, e.frame, sx - w / 2, py - h, w, h, !e.facingRight, wl);
+      const charSheet = activeW === "spike" ? images.charSpike : activeW === "bow" ? images.charBow : activeW === "axe" ? images.charAxe : null;
+      drawSheet8(charSheet || images[e.state] || images.run, e.frame, sx - w / 2, py - h, w, h, !e.facingRight, wl);
     } else if(type === "animal"){
       const sc = getZScale(e.y) * (e.isBoss ? 1.45 : 1), w = 125 * sc, h = 110 * sc, wl = waterFor(e.x, e.y, h);
       shadow(sx, e.y, 32 * sc, 10 * sc, 0.45, wl);
@@ -1058,6 +1361,32 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
         label("👑 ALPHA BOSS", sx, e.y - h - 22, "#fbbf24", "bold 11px sans-serif");
       } else if(e.aiState === "graze") label("🌿", sx, e.y - h - 4, "#fff", F14);
       else if(e.angryAtPlayer || e.aiState === "huntPrey") label("💢", sx, e.y - h - 4, "#fff", F14);
+    } else if(type === "tree"){
+      const sc = getZScale(e.y) * 1.05, w = 90 * sc, h = 120 * sc, wl = waterFor(e.wx, e.y, h);
+      shadow(sx, e.y, 26 * sc, 8 * sc, 0.3, wl);
+      if(e.filter !== "none"){ ctx.save(); ctx.filter = e.filter; }
+      drawFull(images.tree, sx - w / 2, e.y - h, w, h, false, wl);
+      if(e.filter !== "none") ctx.restore();
+    } else if(type === "grass"){
+      const sc = getZScale(e.y) * 0.95, w = 62 * sc, h = 40 * sc, wl = waterFor(e.wx, e.y, h);
+      if(e.filter !== "none"){ ctx.save(); ctx.filter = e.filter; }
+      drawFull(images.grass, sx - w / 2, e.y - h + 6, w, h, false, wl);
+      if(e.filter !== "none") ctx.restore();
+    } else if(type === "structure"){
+      const sc = getZScale(e.y), dw = e.type === "braket" ? 96 * sc : 104 * sc, dh = e.type === "braket" ? 64 * sc : 96 * sc;
+      shadow(sx, e.y, 24 * sc, 8 * sc, 0.3, null);
+      drawFull(images[e.type], sx - dw / 2, e.y - dh, dw, dh, false);
+      label(e.type === "braket" ? "🚧" : (e.type === "tent" ? "⛺" : "🏠"), sx, e.y - dh - 2, "#fde68a", F9);
+    } else if(type === "beast"){
+      const sc = getZScale(e.y) * (e.type === "rhino" ? 1.5 : (e.type === "megalania" ? 1.35 : 0.9));
+      const dw = e.type === "rhino" ? 130 * sc : (e.type === "megalania" ? 110 * sc : 80 * sc);
+      const dh = e.type === "rhino" ? 92 * sc : (e.type === "megalania" ? 70 * sc : 56 * sc);
+      shadow(sx, e.y, 30 * sc, 10 * sc, 0.4, null);
+      drawFull(images[e.type], sx - dw / 2, e.y - dh, dw, dh, e.dir < 0);
+      ctx.fillStyle = "#000"; ctx.fillRect(sx - 34, e.y - dh - 10, 68, 7);
+      ctx.fillStyle = e.type === "rhino" ? "#ef4444" : "#f59e0b";
+      ctx.fillRect(sx - 33, e.y - dh - 9, 66 * Math.max(0, e.hp / e.maxHp), 5);
+      label(e.type === "rhino" ? "🦏 RHINO" : (e.type === "megalania" ? "🦎 MEGALANIA" : "🐆 CHEETAH"), sx, e.y - dh - 16, "#fbbf24", F9);
     } else {
       const sc = getZScale(e.y) * 0.95, w = 110 * sc, h = 100 * sc, wl = waterFor(e.x, e.y, h);
       shadow(sx, e.y, 30 * sc, 10 * sc, 0.35, wl);
@@ -1117,20 +1446,57 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
 
       drawTribeHut(9560 - camX);
 
-      ctx.fillStyle = timePhase === 2 ? "rgba(190, 210, 255, 0.07)" : "rgba(255, 255, 255, 0.15)";
+      // ── Dynamic sky & weather cycle ──
+      skyTick = (skyTick + 0.35) % 2400;
+      ctx.save();
+      if(timePhase === 0){
+        // Day: bright sun moving across the sky + moving clouds
+        const sunX = 110 + (skyTick % 760) * 1.05;
+        const sg = ctx.createRadialGradient(sunX, 58, 2, sunX, 58, 46);
+        sg.addColorStop(0, "rgba(255, 218, 70, 0.55)"); sg.addColorStop(1, "rgba(255, 170, 0, 0)");
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sunX, 58, 46, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(sunX, 58, 20, 0, Math.PI * 2); ctx.fill();
+      } else if(timePhase === 1){
+        // Evening: warm orange sky tint + setting sun
+        ctx.fillStyle = "rgba(217, 95, 24, 0.28)";
+        ctx.fillRect(0, 0, 800, 300);
+        const sx = 660 + Math.sin(skyTick * 0.02) * 35, sy = 150 + Math.cos(skyTick * 0.015) * 25;
+        ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(sx, sy, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255, 130, 60, 0.4)"; ctx.beginPath(); ctx.arc(sx, sy, 40, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Night: dark tint + moon + twinkling stars + dim moving clouds
+        ctx.fillStyle = "rgba(8, 14, 38, 0.6)";
+        ctx.fillRect(0, 0, 800, 360);
+        const mx = 170 + (skyTick % 660) * 0.55, my = 52;
+        ctx.fillStyle = "#e5e7eb"; ctx.beginPath(); ctx.arc(mx, my, 17, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e5e7eb";
+        for(const st of stars){
+          const tw = 0.3 + 0.7 * Math.abs(Math.sin(Date.now() * 0.003 + st.x * 0.7));
+          ctx.globalAlpha = tw;
+          ctx.fillRect((st.x + Math.sin(Date.now() * 0.001 + st.y) * 10) | 0, st.y | 0, st.r, st.r);
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = timePhase === 2 ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.55)";
       for(const cl of clouds){
         const sx = cl.x - camX * 0.5;
         if(sx > -cl.w && sx < 800 + cl.w){ ctx.beginPath(); ctx.ellipse(sx, cl.y, cl.w, 18, 0, 0, Math.PI * 2); ctx.fill(); }
       }
+      ctx.restore();
 
       queue.length = 0;
       if(onScreen(9560 - camX)) push("fire", 285, null);
+      // Biome trees / grass at ground level across the 24,000px world (depth-sorted with entities)
+      worldProps.forEach(p => { const sx = p.wx - camX; if(onScreen(sx)) push(p.type, PROP_GROUND_Y, p); });
+      // Player-built Hut / Tent / Braket structures near the player
+      worldStructures.forEach(s => { const sx = s.wx - camX; if(onScreen(sx)) push("structure", PROP_GROUND_Y, s); });
       if(hasWolf && onScreen(wolf.x - camX)) push("wolf", wolf.y, wolf);
       for(let n = 0; n < tribeMembers.length && n < tribePop - 1; n++) if(onScreen(tribeMembers[n].x - camX)) push("tribe", tribeMembers[n].y, tribeMembers[n]);
       for(const ca of campAllies) if(onScreen(ca.x - camX)) push("ally", ca.y, ca);
       for(const c of comps) if(onScreen(c.x - camX)) push("ally", c.y, c);
       push("player", player.y, player);
       for(const a of animals) if(onScreen(a.x - camX)) push("animal", a.y, a);
+      for(const b of beasts) if(onScreen(b.wx - camX)) push("beast", PROP_GROUND_Y, b);
       for(const r of raiders) if(onScreen(r.x - camX)) push("raider", r.y, r);
       queue.sort(byY);
       for(let n = 0; n < queue.length; n++) drawEntity(queue[n].type, queue[n].ref);
@@ -1142,16 +1508,27 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
         drawSheet8(images.spear, 0, -30, -12, 60, 24, false); ctx.restore();
       }
 
+      // Timed weapons: deployed War Tank on the ground (hand weapons swap the player sprite instead)
+      const psx = player.x - camX;
+      const psy = player.y - player.zJump;
+      const psc = getZScale(player.y);
+      animTick++;
+      if(deployedTank && images.tank){
+        const im = images.tank;
+        const tsx = deployedTank.wx - camX;
+        const tw = 136, th = 104;
+        if(onScreen(tsx)){
+          drawFull(im, tsx - tw / 2, PROP_GROUND_Y - 96, tw, th, deployedTank.dir < 0);
+          ctx.fillStyle = "#000"; ctx.fillRect(tsx - 34, PROP_GROUND_Y - 100, 68, 7);
+          ctx.fillStyle = "#fbbf24"; ctx.fillRect(tsx - 33, PROP_GROUND_Y - 99, 66 * (wSecLeft / wSpecs.tank.sec), 5);
+          label("🛡️ TANK", tsx, PROP_GROUND_Y - 106, "#fde68a", F9);
+        }
+      }
+      if(playerHidden) label("🌿 HIDDEN", psx, psy - 66, "#34d399", "bold 11px sans-serif");
+
       ctx.fillStyle = timePhase === 2 ? "#beff50" : "#86b34b";
       if(timePhase === 2) for(const p of particles) ctx.fillRect(p.x | 0, p.y | 0, 3, 3);
-
-      if(timePhase === 1){ ctx.fillStyle = "rgba(217, 95, 24, 0.28)"; ctx.fillRect(0, 0, 800, 360); }
-      else if(timePhase === 2){
-        ctx.fillStyle = "rgba(8, 14, 38, 0.62)"; ctx.fillRect(0, 0, 800, 360);
-        ctx.fillStyle = "#e8e8f0";
-        for(const st of stars) ctx.fillRect(st.x | 0, st.y | 0, 2, 2);
-        if(fireBurnSec > 0 && onScreen(9560 - camX)) ctx.drawImage(glowArt, (9560 - camX - 150) | 0, 110);
-      }
+      if(fireBurnSec > 0 && onScreen(9560 - camX)) ctx.drawImage(glowArt, (9560 - camX - 150) | 0, 110);
 
       if(isRaining){
         ctx.strokeStyle = "rgba(180, 215, 255, 0.6)"; ctx.lineWidth = 1.5; ctx.beginPath();
@@ -1162,6 +1539,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       // Minimap
       ctx.fillStyle = "rgba(15, 20, 28, 0.78)"; ctx.fillRect(636, 10, 150, 32);
       for(const a of animals){ ctx.fillStyle = a.isBoss ? "#fbbf24" : "#ef4444"; dot(a.x, a.y, a.isBoss ? 8 : 4); }
+      ctx.fillStyle = "#fbbf24"; for(const b of beasts) dot(b.wx, b.wy, b.type === "rhino" ? 8 : 5);
       ctx.fillStyle = "#f87171"; for(const r of raiders) dot(r.x, r.y, 4);
       ctx.fillStyle = "#22c55e"; dot(player.x, player.y, 6);
     }
@@ -1177,7 +1555,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   const STEP = 1000 / 60;
   let lastErr = "", lastT = 0, acc = 0;
   function gameLoop(t){
-    requestAnimationFrame(gameLoop);
+  requestAnimationFrame(gameLoop);
     let dt = lastT ? t - lastT : STEP; lastT = t || 0;
     if(Math.abs(dt - STEP) < 2) dt = STEP;      // ignore timer jitter on 60 Hz screens
     acc += Math.min(dt, 100);                   // no huge jump after switching apps
@@ -1188,7 +1566,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     } catch(e){ acc = 0; if(e.message !== lastErr){ lastErr = e.message; console.error(e); } }
   }
   for(const k in bgFiles) loadAsset("bg" + k, bgFiles[k], null, img => { if(img) bgImages[k] = img; checkStart(); });
-  for(const k in spriteFiles) loadAsset(k, spriteFiles[k], spriteFallback[k], img => { if(img) images[k] = shrinkSheet(makeTransparent(img)); checkStart(); });
+  for(const k in spriteFiles) loadAsset(k, spriteFiles[k], spriteFallback[k], img => { if(img) images[k] = ["tree","grass","tank","rhino","megalania","cheetah","hut","tent","braket"].includes(k) ? makeTransparent(img) : shrinkSheet(makeTransparent(img)); checkStart(); });
   resetWorld();
   requestAnimationFrame(gameLoop);
 
@@ -1199,7 +1577,14 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     gameStarted = true;
     if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
   });
+
+  // Expose menu-driven actions to the existing inline onclick handlers (#craftPanel buttons)
+  window.triggerAdWeapon = triggerAdWeapon;
+  window.tryBuildStructure = tryBuildStructure;
+  window.tryCatchFish = tryCatchFish;
 })();
 </script>
+
+
 </body>
 </html>
