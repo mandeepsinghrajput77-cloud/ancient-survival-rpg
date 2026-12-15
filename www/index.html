@@ -189,7 +189,15 @@ function playSFX(type){
     document.getElementById("admodal").style.display = "none";
     pendingRewardKey = null;
   };
-  window.onUnityRewardFailed = (msg) => { if(adTimeoutId) clearTimeout(adTimeoutId); failPending(msg || "show"); };
+  window.onUnityRewardFailed = function(msg){
+  if(adTimeoutId) clearTimeout(adTimeoutId);
+  showGameMsg("Unity: " + (msg || "No Ad"));
+  const k = pendingRewardKey;
+  pendingRewardKey = null;
+  if(k){
+    setTimeout(() => showAdOverlay(k, grantTimedWeapon), 1200);
+  }
+};;
   function initAdMob(){
     if(window.UnityAdsBridge && window.UnityAdsBridge.isReady()) admobReady = true;
   }
