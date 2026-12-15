@@ -32,7 +32,11 @@
       mProps.push({ type:"grass", wx:wx+65, filter:"none" });
     }
   }
-  const mStructures = [];
+  let mStructures = [];
+try {
+  const s = JSON.parse(localStorage.getItem("ancientRPG_megaStructures"));
+  if (Array.isArray(s)) mStructures = s;
+} catch(e) {}
   window.tryBuildStructure = function(type) {
     const el = document.getElementById("popVal");
     const pop = (el && !isNaN(parseInt(el.innerText))) ? parseInt(el.innerText) : 5;
@@ -45,6 +49,7 @@
     if (bestIdx === -1) { showGameMsg("🌲 Aas-paas koi Tree nahi bacha!"); return; }
     mProps.splice(bestIdx, 1);
     mStructures.push({ type, wx: player.x + (player.facingRight ? 60 : -60) });
+try { localStorage.setItem("ancientRPG_megaStructures", JSON.stringify(mStructures)); } catch(e) {}
     showGameMsg("✅ " + type.toUpperCase() + " ban gaya! (1 Tree kam hua)");
   };
 

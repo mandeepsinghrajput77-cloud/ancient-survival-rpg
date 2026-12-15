@@ -127,8 +127,34 @@
   function initAudio(){
     if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if(audioCtx.state === "suspended") audioCtx.resume();
+  startBGM();
   }
-  function playSFX(type){
+  let bgmTimer = null, bgmStep = 0;
+function startBGM(){
+  if(bgmTimer) return;
+  const notes = [110, 0, 130.8, 110, 146.8, 0, 130.8, 98];
+  bgmTimer = setInterval(() => {
+    if(!soundOn || !gameStarted) return;
+    initAudio();
+    const freq = notes[bgmStep % notes.length];
+    bgmStep++;
+    if(freq > 0){
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.5, now + 0.25);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+  }, 420);
+}
+function playSFX(type){
     if(!soundOn) return;
     initAudio();
     const now = audioCtx.currentTime;
@@ -139,27 +165,43 @@
     else if(type === "hit"){ osc.type="sawtooth"; osc.frequency.setValueAtTime(150,now); osc.frequency.exponentialRampToValueAtTime(45,now+0.15); gain.gain.setValueAtTime(0.3,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.15); osc.start(now); osc.stop(now+0.15); }
     else if(type === "roar"){ osc.type="sawtooth"; osc.frequency.setValueAtTime(110,now); osc.frequency.linearRampToValueAtTime(65,now+0.35); gain.gain.setValueAtTime(0.3,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.35); osc.start(now); osc.stop(now+0.35); }
     else if(type === "levelup"){ osc.type="sine"; osc.frequency.setValueAtTime(440,now); osc.frequency.setValueAtTime(660,now+0.12); osc.frequency.setValueAtTime(880,now+0.24); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.4); osc.start(now); osc.stop(now+0.4); }
-    else if(type === "alarm"){ osc.type="square"; osc.frequency.setValueAtTime(320,now); osc.frequency.setValueAtTime(220,now+0.15); gain.gain.setValueAtTime(0.2,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.3); osc.start(now); osc.stop(now+0.3); }
+    else if(type === "build"){ osc.type="triangle"; osc.frequency.setValueAtTime(220,now); osc.frequency.setValueAtTime(330,now+0.1); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.25); osc.start(now); osc.stop(now+0.25); }
+  else if(type === "alarm"){ osc.type="square"; osc.frequency.setValueAtTime(320,now); osc.frequency.setValueAtTime(220,now+0.15); gain.gain.setValueAtTime(0.2,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.3); osc.start(now); osc.stop(now+0.3); }
     else if(type === "thunder"){ const bufSize=audioCtx.sampleRate*0.9, buf=audioCtx.createBuffer(1,bufSize,audioCtx.sampleRate), data=buf.getChannelData(0); for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1)*Math.exp(-i/(audioCtx.sampleRate*0.3)); const noise=audioCtx.createBufferSource(); noise.buffer=buf; const filter=audioCtx.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=180; noise.connect(filter); filter.connect(gain); gain.gain.setValueAtTime(0.6,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.9); noise.start(now); }
   }
 
   /* ── AdMob Rewarded Video ──────────────────────────────────────────── */
-  const REWARD_AD_UNIT = "ca-app-pub-3740305477949376/5807433121";
+  const REWARD_AD_UNIT = "ca-app-pub-3740305477949376/5807433121";   // your live rewarded ad unit ID
+  const TEST_REWARD_AD_UNIT = "ca-app-pub-3940256099942544/5224354917"; // Google official test rewarded ad unit
+  const USE_TEST_ADS = false;          // true during development -> test ads always serve
+                                      // set false for release (publish the app or register test devices for live ads)
+  const AD_UNIT = USE_TEST_ADS ? TEST_REWARD_AD_UNIT : REWARD_AD_UNIT;
   let admobReady = false, pendingRewardKey = null;
   function initAdMob(){
     if(!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob)) return;
     const admob = Capacitor.Plugins.AdMob;
-    admob.initialize().catch(() => {});
-    admobReady = true;
-    const grantPending = () => { if(pendingRewardKey){ grantTimedWeapon(pendingRewardKey); pendingRewardKey = null; } };
+    admob.initialize({ initializeForTesting: USE_TEST_ADS }).then(() => {
+      admobReady = true;
+    }).catch(() => {
+      admobReady = false;
+      console.warn("AdMob initialize failed — live ads require a published app or a registered test device.");
+    });
+    const grantPending = () => {
+      document.getElementById("adModal").style.display = "none";
+      if(pendingRewardKey){ grantTimedWeapon(pendingRewardKey); pendingRewardKey = null; }
+    };
     const failPending = (msg) => {
+      document.getElementById("adModal").style.display = "none";
       if(pendingRewardKey === null) return;
       const key = pendingRewardKey; pendingRewardKey = null;
-      showGameMsg("Ad unavailable (" + msg + ") — free 3s preview.");
+      showGameMsg("Ad unavailable (" + msg + ") — free preview.");
       showAdOverlay(key, grantTimedWeapon);
     };
     admob.addListener("onRewardedVideoAdReward", grantPending);       // ad completed → grant weapon
-    admob.addListener("onRewardedVideoAdDismissed", () => { pendingRewardKey = null; }); // skipped → no grant
+    admob.addListener("onRewardedVideoAdDismissed", () => {
+      document.getElementById("adModal").style.display = "none";
+      pendingRewardKey = null;
+    }); // skipped/closed → no grant
     admob.addListener("onRewardedVideoAdFailedToLoad", (e) => failPending(e && e.message ? e.message : "load"));
     admob.addListener("onRewardedVideoAdFailedToShow", (e) => failPending(e && e.message ? e.message : "show"));
   }
@@ -690,9 +732,9 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   const PROP_GROUND_Y = 300;
   const wSpecs = {
     tank: { label: "🛡️ War Tank", sec: 20, dmg: 140 },
-    bow:  { label: "🏹 Bow & Arrow", sec: 30, dmg: 65 },
-    spike:{ label: "🏏 Spike Club", sec: 40, dmg: 50 },
-    axe:  { label: "🪓 Stone Axe", sec: 50, dmg: 40 }
+    bow:  { label: "🏹 Bow & Arrow", sec: 30, dmg: 80 },
+    spike:{ label: "🏏 Spike Club", sec: 40, dmg: 65 },
+    axe:  { label: "🪓 Stone Axe", sec: 50, dmg: 55 }
   };
 
   function showGameMsg(msg){
@@ -739,24 +781,41 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   }
 
   // 3-second countdown rewarded-ad overlay (Capacitor AdMob Rewarded Video hooks here)
-  function showAdOverlay(wKey, onDone){
-    const modal = document.getElementById("adModal");
-    const title = document.getElementById("adTitle");
-    const count = document.getElementById("adCount");
-    const panel = document.getElementById("craftPanel");
-    if(panel) panel.style.display = "none";
-    title.innerText = "📺 Rewarded Ad — " + wSpecs[wKey].label;
-    modal.style.display = "flex";
-    let sec = 3; count.innerText = sec;
-    const t = setInterval(() => {
-      sec--; count.innerText = sec;
-      if(sec <= 0){
-        clearInterval(t);
-        modal.style.display = "none";
-        if(onDone) onDone(wKey);
-      }
-    }, 1000);
+  async function showAdOverlay(wKey, onDone){
+  const modal = document.getElementById("adModal");
+  const title = document.getElementById("adTitle");
+  const count = document.getElementById("adCount");
+  const note = document.getElementById("adNote");
+  const panel = document.getElementById("craftPanel");
+  if(panel) panel.style.display = "none";
+  title.innerText = "Loading Ad — " + wSpecs[wKey].label;
+  count.innerText = "...";
+  if(note) note.innerText = "Please wait...";
+  modal.style.display = "flex";
+
+  // Mark this weapon as the pending reward so the onRewardedVideoAdReward
+  // listener grants it only when the user actually completes the ad.
+  pendingRewardKey = wKey;
+
+  const AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+  if(AdMob){
+    try {
+      await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
+      await AdMob.prepareRewardVideoAd({
+        adId: AD_UNIT,
+        isTesting: USE_TEST_ADS
+      });
+      await AdMob.showRewardVideoAd();
+      return; // reward granted by the listener when the ad completes
+    } catch(e) {
+      showGameMsg("Ad unavailable — free preview.");
+    }
+  } else {
+    showGameMsg("AdMob not available — free preview.");
   }
+  modal.style.display = "none";
+  if(onDone) onDone(wKey);
+}
 
   function grantTimedWeapon(key){
     const wEl = document.getElementById("wpnName");
@@ -773,7 +832,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
       pendingRewardKey = wKey;
       showGameMsg("📺 Loading rewarded video...");
       const admob = Capacitor.Plugins.AdMob;
-      admob.prepareRewardVideoAd({ adId: REWARD_AD_UNIT, isTesting: false })
+      admob.prepareRewardVideoAd({ adId: AD_UNIT, isTesting: USE_TEST_ADS })
         .then(() => admob.showRewardVideoAd())
         .catch((e) => {
           const msg = e && e.message ? e.message : String(e);
@@ -798,7 +857,7 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     worldProps.forEach((p, idx) => { if(p.type === "tree"){ const d = Math.abs(p.wx - player.x); if(d < bestDist){ bestDist = d; bestIdx = idx; } } });
     if(bestIdx === -1){ showGameMsg("🌲 No tree nearby to clear!"); return; }
     worldProps.splice(bestIdx, 1); // permanently remove 1 nearest tree
-    worldStructures.push({ type, wx: player.x + (player.facingRight ? 70 : -70), y: PROP_GROUND_Y, wy: PROP_GROUND_Y });
+    playSFX("build"); worldStructures.push({ type, wx: player.x + (player.facingRight ? 70 : -70), y: PROP_GROUND_Y, wy: PROP_GROUND_Y });
     showGameMsg("✅ " + type.toUpperCase() + " built! (1 tree cleared)");
     saveProgress(); updateHud();
   }
@@ -864,10 +923,10 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   // drawFull: 8-frame 4×2 sprite sheets (Tree, Grass, Tank, Rhino, Megalania,
   // Cheetah, Axe, Bowarrow, Spike) crop ONE animated frame drawn at full size
   // (w, h). Single-frame art (Hut, Tent, Braket) draws the whole image.
-  function drawFull(im, x, y, w, h, flip) {
+  function drawFull(im, x, y, w, h, flip, isSingle) {
     if (!im || !im.width) return;
     ctx.save();
-    if (im.width > im.height) {
+    if (!isSingle && im.width > im.height) {
       const fi = Math.floor(Date.now() / 110) % 8;
       const fw = im.width / 4, fh = im.height / 2;
       const col = fi % 4, row = Math.floor(fi / 4);
@@ -1375,8 +1434,8 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     } else if(type === "structure"){
       const sc = getZScale(e.y), dw = e.type === "braket" ? 96 * sc : 104 * sc, dh = e.type === "braket" ? 64 * sc : 96 * sc;
       shadow(sx, e.y, 24 * sc, 8 * sc, 0.3, null);
-      drawFull(images[e.type], sx - dw / 2, e.y - dh, dw, dh, false);
-      label(e.type === "braket" ? "🚧" : (e.type === "tent" ? "⛺" : "🏠"), sx, e.y - dh - 2, "#fde68a", F9);
+      drawFull(images[e.type], sx - dw / 2, e.y - dh, dw, dh, false, true);
+      // structure emoji label removed
     } else if(type === "beast"){
       const sc = getZScale(e.y) * (e.type === "rhino" ? 1.5 : (e.type === "megalania" ? 1.35 : 0.9));
       const dw = e.type === "rhino" ? 130 * sc : (e.type === "megalania" ? 110 * sc : 80 * sc);
