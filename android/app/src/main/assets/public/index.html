@@ -813,20 +813,17 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   if(adTimeoutId) clearTimeout(adTimeoutId);
   const panel = document.getElementById("craftPanel");
   if(panel) panel.style.display = "none";
-  if(window.UnityAdsBridge && typeof window.UnityAdsBridge.isReady === "function" && window.UnityAdsBridge.isReady()){
+  if(window.UnityAdsBridge && typeof window.UnityAdsBridge.showRewarded === "function"){
     pendingRewardKey = wKey;
-    showGameMsg("📺 Starting rewarded video...");
+    showGameMsg("📺 Loading Unity Ad...");
     window.UnityAdsBridge.showRewarded();
     adTimeoutId = setTimeout(() => {
       if(pendingRewardKey === wKey){
         pendingRewardKey = null;
         showAdOverlay(wKey, grantTimedWeapon);
       }
-    }, 3000);
+    }, 6000);
     return;
-  }
-  if(window.UnityAdsBridge && typeof window.UnityAdsBridge.showRewarded === "function"){
-    window.UnityAdsBridge.showRewarded();
   }
   showAdOverlay(wKey, grantTimedWeapon);
 }
