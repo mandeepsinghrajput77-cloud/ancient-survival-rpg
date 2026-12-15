@@ -57,42 +57,6 @@ try { localStorage.setItem("ancientRPG_megaStructures", JSON.stringify(mStructur
   let activeW = null, wSecLeft = 0, oldWpnText = "Wood Spear";
   window.deployedTank = null;
 
-  window.triggerAdWeapon = function(wKey) {
-    if (!wSpecs[wKey]) return;
-    const panel = document.getElementById("craftPanel");
-    if (panel) panel.style.display = "none";
-    const modal = document.getElementById("megaAdModal"), countEl = document.getElementById("megaAdCount");
-    modal.style.display = "flex";
-    let sec = 3; countEl.innerText = sec;
-    const t = setInterval(() => {
-      sec--; countEl.innerText = sec;
-      if (sec <= 0) {
-        clearInterval(t);
-        modal.style.display = "none";
-        const wEl = document.getElementById("wpnName");
-        if (wEl && !activeW) oldWpnText = wEl.innerText;
-        activeW = wKey;
-        wSecLeft = wSpecs[wKey].sec;
-        window.deployedTank = null;
-        if (wEl) wEl.innerText = wSpecs[wKey].label + " (" + wSecLeft + "s)";
-        showGameMsg(wKey === "tank" ? "👆 Zameen par kahin bhi tap karo Tank rakhne ke liye!" : ("⚔️ " + wSpecs[wKey].label + " unlocked for " + wSecLeft + "s!"));
-      }
-    }, 1000);
-  };
-
-  setInterval(() => {
-    const wEl = document.getElementById("wpnName");
-    if (activeW && wSecLeft > 0) {
-      wSecLeft--;
-      if (wEl) wEl.innerText = wSpecs[activeW].label + " (" + wSecLeft + "s)";
-      if (wSecLeft <= 0) {
-        activeW = null; window.deployedTank = null;
-        if (wEl) wEl.innerText = oldWpnText;
-        showGameMsg("⏳ Time over! Purana weapon wapas aa gaya.");
-      }
-    }
-  }, 1000);
-
   const gCanvas = document.getElementById("gameCanvas");
   if (gCanvas) {
     gCanvas.addEventListener("pointerdown", function(e) {
