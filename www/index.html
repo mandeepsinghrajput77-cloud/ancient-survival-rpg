@@ -122,90 +122,30 @@
   const ctx = canvas.getContext("2d", { alpha: false });
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "low";
 
-  /* ── Audio ─────────────────────────────────────────── */
-  let audioCtx = null, soundOn = true, gameStarted = false;
-  function initAudio(){
-    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if(audioCtx.state === "suspended") audioCtx.resume();
-  startBGM();
-  }
-  let bgmTimer = null, bgmStep = 0;
-function startBGM(){
-  if(bgmTimer) return;
-  const notes = [110, 0, 130.8, 110, 146.8, 0, 130.8, 98];
-  bgmTimer = setInterval(() => {
-    if(!soundOn || !gameStarted) return;
-    initAudio();
-    const freq = notes[bgmStep % notes.length];
-    bgmStep++;
-    if(freq > 0){
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.5, now + 0.25);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.3);
-    }
-  }, 420);
-}
-function playSFX(type){
-    if(!soundOn) return;
-    initAudio();
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    if(type === "throw"){ osc.type="triangle"; osc.frequency.setValueAtTime(520,now); osc.frequency.exponentialRampToValueAtTime(140,now+0.18); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.18); osc.start(now); osc.stop(now+0.18); }
-    else if(type === "jump"){ osc.type="sine"; osc.frequency.setValueAtTime(180,now); osc.frequency.exponentialRampToValueAtTime(420,now+0.2); gain.gain.setValueAtTime(0.2,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.2); osc.start(now); osc.stop(now+0.2); }
-    else if(type === "hit"){ osc.type="sawtooth"; osc.frequency.setValueAtTime(150,now); osc.frequency.exponentialRampToValueAtTime(45,now+0.15); gain.gain.setValueAtTime(0.3,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.15); osc.start(now); osc.stop(now+0.15); }
-    else if(type === "roar"){ osc.type="sawtooth"; osc.frequency.setValueAtTime(110,now); osc.frequency.linearRampToValueAtTime(65,now+0.35); gain.gain.setValueAtTime(0.3,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.35); osc.start(now); osc.stop(now+0.35); }
-    else if(type === "levelup"){ osc.type="sine"; osc.frequency.setValueAtTime(440,now); osc.frequency.setValueAtTime(660,now+0.12); osc.frequency.setValueAtTime(880,now+0.24); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.4); osc.start(now); osc.stop(now+0.4); }
-    else if(type === "build"){ osc.type="triangle"; osc.frequency.setValueAtTime(220,now); osc.frequency.setValueAtTime(330,now+0.1); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.25); osc.start(now); osc.stop(now+0.25); }
-  else if(type === "alarm"){ osc.type="square"; osc.frequency.setValueAtTime(320,now); osc.frequency.setValueAtTime(220,now+0.15); gain.gain.setValueAtTime(0.2,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.3); osc.start(now); osc.stop(now+0.3); }
-    else if(type === "thunder"){ const bufSize=audioCtx.sampleRate*0.9, buf=audioCtx.createBuffer(1,bufSize,audioCtx.sampleRate), data=buf.getChannelData(0); for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1)*Math.exp(-i/(audioCtx.sampleRate*0.3)); const noise=audioCtx.createBufferSource(); noise.buffer=buf; const filter=audioCtx.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=180; noise.connect(filter); filter.connect(gain); gain.gain.setValueAtTime(0.6,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.9); noise.start(now); }
-  }
-
-  /* ── AdMob Rewarded Video ──────────────────────────────────────────── */
-  const REWARD_AD_UNIT = "ca-app-pub-3740305477949376/5807433121";   // your live rewarded ad unit ID
-  const TEST_REWARD_AD_UNIT = "ca-app-pub-3940256099942544/5224354917"; // Google official test rewarded ad unit
-  const USE_TEST_ADS = false;          // true during development -> test ads always serve
-                                      // set false for release (publish the app or register test devices for live ads)
-  const AD_UNIT = USE_TEST_ADS ? TEST_REWARD_AD_UNIT : REWARD_AD_UNIT;
+  /* — Unity Ads Rewarded Video — */
   let admobReady = false, pendingRewardKey = null;
+  const grantPending = () => {
+    document.getElementById("admodal").style.display = "none";
+    if(pendingRewardKey){ grantTimedWeapon(pendingRewardKey); pendingRewardKey = null; }
+  };
+  const failPending = (msg) => {
+    document.getElementById("admodal").style.display = "none";
+    if(pendingRewardKey === null) return;
+    const key = pendingRewardKey; pendingRewardKey = null;
+    showGameMsg("Ad unavailable (" + msg + ") — free preview.");
+    showAdOverlay(key, grantTimedWeapon);
+  };
+  window.onUnityAdLoaded = (id) => { if(id === "BP_Rewarded_Android") admobReady = true; };
+  window.onUnityRewardEarned = () => { grantPending(); };
+  window.onUnityRewardDismissed = () => {
+    document.getElementById("admodal").style.display = "none";
+    pendingRewardKey = null;
+  };
+  window.onUnityRewardFailed = (msg) => { failPending(msg || "show"); };
   function initAdMob(){
-    if(!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob)) return;
-    const admob = Capacitor.Plugins.AdMob;
-    admob.initialize({ initializeForTesting: USE_TEST_ADS }).then(() => {
-      admobReady = true;
-    }).catch(() => {
-      admobReady = false;
-      console.warn("AdMob initialize failed — live ads require a published app or a registered test device.");
-    });
-    const grantPending = () => {
-      document.getElementById("adModal").style.display = "none";
-      if(pendingRewardKey){ grantTimedWeapon(pendingRewardKey); pendingRewardKey = null; }
-    };
-    const failPending = (msg) => {
-      document.getElementById("adModal").style.display = "none";
-      if(pendingRewardKey === null) return;
-      const key = pendingRewardKey; pendingRewardKey = null;
-      showGameMsg("Ad unavailable (" + msg + ") — free preview.");
-      showAdOverlay(key, grantTimedWeapon);
-    };
-    admob.addListener("onRewardedVideoAdReward", grantPending);       // ad completed → grant weapon
-    admob.addListener("onRewardedVideoAdDismissed", () => {
-      document.getElementById("adModal").style.display = "none";
-      pendingRewardKey = null;
-    }); // skipped/closed → no grant
-    admob.addListener("onRewardedVideoAdFailedToLoad", (e) => failPending(e && e.message ? e.message : "load"));
-    admob.addListener("onRewardedVideoAdFailedToShow", (e) => failPending(e && e.message ? e.message : "show"));
+    if(window.UnityAdsBridge && window.UnityAdsBridge.isReady()) admobReady = true;
   }
-  initAdMob(); // app startup, only effective inside Capacitor
+  initAdMob();
 
   /* ── Assets (only files that actually exist) ─────────────────────────── */
   const bgImages = {};
@@ -828,20 +768,12 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
 
   function triggerAdWeapon(wKey){
     if(!wSpecs[wKey]) return;
-    if(admobReady){
+    if(window.UnityAdsBridge){
       pendingRewardKey = wKey;
       showGameMsg("📺 Loading rewarded video...");
-      const admob = Capacitor.Plugins.AdMob;
-      admob.prepareRewardVideoAd({ adId: AD_UNIT, isTesting: USE_TEST_ADS })
-        .then(() => admob.showRewardVideoAd())
-        .catch((e) => {
-          const msg = e && e.message ? e.message : String(e);
-          showGameMsg("Ad failed: " + msg + " — free preview.");
-          showAdOverlay(wKey, grantTimedWeapon);
-          pendingRewardKey = null;
-        });
+      window.UnityAdsBridge.showRewarded();
     } else {
-      showGameMsg("AdMob not available — free 3s preview.");
+      showGameMsg("Unity Ads not available — free 3s preview.");
       showAdOverlay(wKey, grantTimedWeapon);
     }
   }
