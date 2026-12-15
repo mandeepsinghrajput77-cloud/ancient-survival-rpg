@@ -122,7 +122,55 @@
   const ctx = canvas.getContext("2d", { alpha: false });
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "low";
 
-  /* — Unity Ads Rewarded Video — */
+  /* ── Audio ─────────────────────────────────────────── */
+  let audioCtx = null, soundOn = true, gameStarted = false;
+  function initAudio(){
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
+  startBGM();
+  }
+  let bgmTimer = null, bgmStep = 0;
+function startBGM(){
+  if(bgmTimer) return;
+  const notes = [110, 0, 130.8, 110, 146.8, 0, 130.8, 98];
+  bgmTimer = setInterval(() => {
+    if(!soundOn || !gameStarted) return;
+    initAudio();
+    const freq = notes[bgmStep % notes.length];
+    bgmStep++;
+    if(freq > 0){
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.5, now + 0.25);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+  }, 420);
+}
+function playSFX(type){
+    if(!soundOn) return;
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    if(type === "throw"){ osc.type="triangle"; osc.frequency.setValueAtTime(520,now); osc.frequency.exponentialRampToValueAtTime(140,now+0.18); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.18); osc.start(now); osc.stop(now+0.18); }
+    else if(type === "jump"){ osc.type="sine"; osc.frequency.setValueAtTime(180,now); osc.frequency.exponentialRampToValueAtTime(420,now+0.2); gain.gain.setValueAtTime(0.2,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.2); osc.start(now); osc.stop(now+0.2); }
+    else if(type === "hit"){ osc.type="sawtooth"; osc.frequency.setValueAtTime(150,now); osc.frequency.exponentialRampToValueAtTime(45,now+0.15); gain.gain.setValueAtTime(0.3,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.15); osc.start(now); osc.stop(now+0.15); }
+    else if(type === "roar"){ osc.type="sawtooth"; osc.frequency.setValueAtTime(110,now); osc.frequency.linearRampToValueAtTime(65,now+0.35); gain.gain.setValueAtTime(0.3,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.35); osc.start(now); osc.stop(now+0.35); }
+    else if(type === "levelup"){ osc.type="sine"; osc.frequency.setValueAtTime(440,now); osc.frequency.setValueAtTime(660,now+0.12); osc.frequency.setValueAtTime(880,now+0.24); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.4); osc.start(now); osc.stop(now+0.4); }
+    else if(type === "build"){ osc.type="triangle"; osc.frequency.setValueAtTime(220,now); osc.frequency.setValueAtTime(330,now+0.1); gain.gain.setValueAtTime(0.25,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.25); osc.start(now); osc.stop(now+0.25); }
+  else if(type === "alarm"){ osc.type="square"; osc.frequency.setValueAtTime(320,now); osc.frequency.setValueAtTime(220,now+0.15); gain.gain.setValueAtTime(0.2,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.3); osc.start(now); osc.stop(now+0.3); }
+    else if(type === "thunder"){ const bufSize=audioCtx.sampleRate*0.9, buf=audioCtx.createBuffer(1,bufSize,audioCtx.sampleRate), data=buf.getChannelData(0); for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1)*Math.exp(-i/(audioCtx.sampleRate*0.3)); const noise=audioCtx.createBufferSource(); noise.buffer=buf; const filter=audioCtx.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=180; noise.connect(filter); filter.connect(gain); gain.gain.setValueAtTime(0.6,now); gain.gain.exponentialRampToValueAtTime(0.01,now+0.9); noise.start(now); }
+  }
+
+  /* ── AdMob Rewarded Video ──────────────────────────────────────────── */
   let admobReady = false, pendingRewardKey = null;
   const grantPending = () => {
     document.getElementById("admodal").style.display = "none";
@@ -147,7 +195,6 @@
   }
   initAdMob();
 
-  /* ── Assets (only files that actually exist) ─────────────────────────── */
   const bgImages = {};
   const images = {};
   const bgFiles = {
@@ -737,23 +784,8 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   // listener grants it only when the user actually completes the ad.
   pendingRewardKey = wKey;
 
-  const AdMob = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
-  if(AdMob){
-    try {
-      await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
-      await AdMob.prepareRewardVideoAd({
-        adId: AD_UNIT,
-        isTesting: USE_TEST_ADS
-      });
-      await AdMob.showRewardVideoAd();
-      return; // reward granted by the listener when the ad completes
-    } catch(e) {
-      showGameMsg("Ad unavailable — free preview.");
-    }
-  } else {
-    showGameMsg("AdMob not available — free preview.");
-  }
-  modal.style.display = "none";
+  await new Promise(r => setTimeout(r, 3000));
+    modal.style.display = "none";
   if(onDone) onDone(wKey);
 }
 
