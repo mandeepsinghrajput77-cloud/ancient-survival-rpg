@@ -810,28 +810,26 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
 
   let adTimeoutId = null;
   function triggerAdWeapon(wKey){
-    if(!wSpecs[wKey]) return;
-    if(adTimeoutId) clearTimeout(adTimeoutId);
-    if(window.UnityAdsBridge && typeof window.UnityAdsBridge.showRewarded === "function"){
-      pendingRewardKey = wKey;
-      showGameMsg("📺 Loading rewarded video...");
-      // Safety fallback: if video takes >4s or fails silently, open 3s preview so weapon always unlocks
-      adTimeoutId = setTimeout(() => {
-        if(pendingRewardKey === wKey){
-          failPending("timeout");
-        }
-      }, 4000);
-      try {
-        window.UnityAdsBridge.showRewarded();
-      } catch(e) {
-        clearTimeout(adTimeoutId);
-        failPending("err");
+  if(adTimeoutId) clearTimeout(adTimeoutId);
+  const panel = document.getElementById("craftPanel");
+  if(panel) panel.style.display = "none";
+  if(window.UnityAdsBridge && typeof window.UnityAdsBridge.isReady === "function" && window.UnityAdsBridge.isReady()){
+    pendingRewardKey = wKey;
+    showGameMsg("📺 Starting rewarded video...");
+    window.UnityAdsBridge.showRewarded();
+    adTimeoutId = setTimeout(() => {
+      if(pendingRewardKey === wKey){
+        pendingRewardKey = null;
+        showAdOverlay(wKey, grantTimedWeapon);
       }
-    } else {
-      showGameMsg("Unity Ads not ready — free 3s preview.");
-      showAdOverlay(wKey, grantTimedWeapon);
-    }
+    }, 3000);
+    return;
   }
+  if(window.UnityAdsBridge && typeof window.UnityAdsBridge.showRewarded === "function"){
+    window.UnityAdsBridge.showRewarded();
+  }
+  showAdOverlay(wKey, grantTimedWeapon);
+}
 
   function tryBuildStructure(type){
     if(gameOver || inCave) return;
