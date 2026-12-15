@@ -184,12 +184,12 @@ function playSFX(type){
     showAdOverlay(key, grantTimedWeapon);
   };
   window.onUnityAdLoaded = (id) => { if(id === "BP_Rewarded_Android") admobReady = true; };
-  window.onUnityRewardEarned = () => { grantPending(); };
-  window.onUnityRewardDismissed = () => {
+  window.onUnityRewardEarned = () => { if(adTimeoutId) clearTimeout(adTimeoutId); grantPending(); };
+  window.onUnityRewardDismissed = () => { if(adTimeoutId) clearTimeout(adTimeoutId);
     document.getElementById("admodal").style.display = "none";
     pendingRewardKey = null;
   };
-  window.onUnityRewardFailed = (msg) => { failPending(msg || "show"); };
+  window.onUnityRewardFailed = (msg) => { if(adTimeoutId) clearTimeout(adTimeoutId); failPending(msg || "show"); };
   function initAdMob(){
     if(window.UnityAdsBridge && window.UnityAdsBridge.isReady()) admobReady = true;
   }
@@ -420,6 +420,16 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
   let manualTimeOverride = false, timePhase = getRealTimePhase();
   const timeLabels = ["☀️", "🌅", "🌙"];
   document.getElementById("timeName").innerText = timeLabels[timePhase];
+  setInterval(() => {
+    if(!manualTimeOverride){
+      const realNow = getRealTimePhase();
+      if(timePhase !== realNow){
+        timePhase = realNow;
+        const tn = document.getElementById("timeName");
+        if(tn) tn.innerText = timeLabels[timePhase];
+      }
+    }
+  }, 5000);
 
   let isRaining = false, lightningAlpha = 0;
   const raindrops = Array.from({ length: 40 }, () => ({ x: Math.random() * 800, y: Math.random() * 360, len: 10 + Math.random() * 12, speed: 8 + Math.random() * 6 }));
@@ -798,14 +808,27 @@ let inCave = false, raidActive = false, raiders = [], caveReturnX = 9560;
     showGameMsg(key === "tank" ? "👆 Tap anywhere on the ground to deploy the War Tank!" : ("⚔️ " + wSpecs[key].label + " active for " + wSecLeft + "s!"));
   }
 
+  let adTimeoutId = null;
   function triggerAdWeapon(wKey){
     if(!wSpecs[wKey]) return;
-    if(window.UnityAdsBridge){
+    if(adTimeoutId) clearTimeout(adTimeoutId);
+    if(window.UnityAdsBridge && typeof window.UnityAdsBridge.showRewarded === "function"){
       pendingRewardKey = wKey;
       showGameMsg("📺 Loading rewarded video...");
-      window.UnityAdsBridge.showRewarded();
+      // Safety fallback: if video takes >4s or fails silently, open 3s preview so weapon always unlocks
+      adTimeoutId = setTimeout(() => {
+        if(pendingRewardKey === wKey){
+          failPending("timeout");
+        }
+      }, 4000);
+      try {
+        window.UnityAdsBridge.showRewarded();
+      } catch(e) {
+        clearTimeout(adTimeoutId);
+        failPending("err");
+      }
     } else {
-      showGameMsg("Unity Ads not available — free 3s preview.");
+      showGameMsg("Unity Ads not ready — free 3s preview.");
       showAdOverlay(wKey, grantTimedWeapon);
     }
   }

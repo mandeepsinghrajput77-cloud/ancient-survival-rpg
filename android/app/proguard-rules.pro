@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+-keepclassmembers class com.ancient.survivalrpg.MainActivity$UnityAdsJSBridge {
+    public *;
+}
+-keepattributes JavascriptInterface
+-keepattributes *Annotation*
+-keep class com.unity3d.ads.** { *; }
+-keep class com.unity3d.services.** { *; }
+-dontwarn com.unity3d.**
